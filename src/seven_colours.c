@@ -1,5 +1,5 @@
-// Seven-String Guitar (seven.h): the colours part, rs7string's native colour manager (github.com/SomeeName/rs7string,
-// MIT, by SomeeName: src/features/colours, its ARCHITECTURE sections 4 and 5).
+// Seven-String Guitar (seven.h): the colours part, rs7string's native colour manager
+// (github.com/SomeeName/rs-extended-range, MIT, by SomeeName: src/features/colours, its ARCHITECTURE sections 4 and 5).
 //
 // The game's colour manager (GameColorManager, game_color_manager) has, for each colour mode (normal, colourblind) and
 // each of 28 kinds of colour (a string lit, dimmed, its glow, its peg, a note's parts, ...), a column per string: a

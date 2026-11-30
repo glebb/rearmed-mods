@@ -1,7 +1,7 @@
 // Seven-String Guitar (seven.h): extended bass, a 5-string (low B) or 6-string (low B, high C) bass, as rs7string
-// (github.com/SomeeName/rs7string, MIT, by SomeeName: src/features/bass, ARCHITECTURE section 6) has it: single notes
-// on bass strings 4 and 5 expected at the right pitch and scored, the detector's open and lowest notes following them,
-// the low B's bend held over the pitch tracker's dropouts.
+// (github.com/SomeeName/rs-extended-range, MIT, by SomeeName: src/features/bass, ARCHITECTURE section 6) has it: single
+// notes on bass strings 4 and 5 expected at the right pitch and scored, the detector's open and lowest notes following
+// them, the low B's bend held over the pitch tracker's dropouts.
 //
 // The bass keeps all its strings in the game's six slots (seven_model.h: native 0 = the low B -> slot 4, 1-4 -> 0-3,
 // 5 = the high C -> slot 5). The game lays out lanes, strings and pegs itself from the strings part's build count; what

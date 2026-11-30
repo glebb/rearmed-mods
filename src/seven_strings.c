@@ -1,7 +1,7 @@
 // Seven-String Guitar (seven.h): the strings part, the guitar built with seven strings. Ported from rs7string
-// (github.com/SomeeName/rs7string, MIT, by SomeeName): src/features/clite (the string count as the guitar's build),
-// strings (the native GuitarStrings and its copied functions), string7 (the seventh string's look), headstock (the
-// native PegSet); its ARCHITECTURE sections 3, 4 and 5.
+// (github.com/SomeeName/rs-extended-range, MIT, by SomeeName): src/features/clite (the string count as the guitar's
+// build), strings (the native GuitarStrings and its copied functions), string7 (the seventh string's look), headstock
+// (the native PegSet); its ARCHITECTURE sections 3, 4 and 5.
 //
 // The string count is a property of the guitar's build. A guitar profile carries it (+0x38): its load writes player
 // 0's desired count there (seven_gkc), two profiles with different counts are not equal (seven_gke), so the game's

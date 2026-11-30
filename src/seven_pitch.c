@@ -1,6 +1,6 @@
 // Seven-String Guitar (seven.h): the pitch part, the low B detected and scored. After rs7string's native pitch
-// storage, the song's 7-string mode and its publication ports (github.com/SomeeName/rs7string, MIT, by SomeeName:
-// src/features/pitch, src/features/publish).
+// storage, the song's 7-string mode and its publication ports (github.com/SomeeName/rs-extended-range, MIT, by
+// SomeeName: src/features/pitch, src/features/publish).
 //
 // An extended bass (5/6 strings, seven_bass.h): its strings 4 / 5 (the low B, base 23, and the high C, base 48) are the
 // game's own six slots, so the detection's tuning vector has them and only what the game cannot know is added here: the

@@ -1,5 +1,5 @@
 // Seven-String Guitar (seven.h): extended bass, the pure logic (seven_bass.h). After rs7string's src/features/bass/bass.cpp
-// (github.com/SomeeName/rs7string, MIT, by SomeeName).
+// (github.com/SomeeName/rs-extended-range, MIT, by SomeeName).
 #include "seven_bass.h"
 
 int seven_bass_extra_base(unsigned string, unsigned strings) {

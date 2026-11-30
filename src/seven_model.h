@@ -1,8 +1,8 @@
 // Seven-String Guitar (seven.h): the instrument model of the unit, shared by all its parts: how many strings each
 // player's guitar or bass has, where a native string lives in the game's arrays, the extended-bass setups per
 // detector, which optional features are on, and the settings of [Seven String] in RSMods.ini. rs7string's model/slots,
-// model/instrument, C-lite's Desired / BassDesired and rsxrbass::Players (github.com/SomeeName/rs7string, MIT, by
-// SomeeName). Pure logic and state only (seven_model.c, seven_settings.c); no game address.
+// model/instrument, C-lite's Desired / BassDesired and rsxrbass::Players (github.com/SomeeName/rs-extended-range, MIT,
+// by SomeeName). Pure logic and state only (seven_model.c, seven_settings.c); no game address.
 #ifndef RS_SEVEN_MODEL_H
 #define RS_SEVEN_MODEL_H
 #include <stdint.h>

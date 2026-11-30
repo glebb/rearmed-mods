@@ -1,5 +1,6 @@
 // Seven-String Guitar (seven.h): the bass part, the game side of extended bass (seven_bass.h; rs7string's src/features/bass
-// and the bass parts of its pitch, tuner and headstock features, github.com/SomeeName/rs7string, MIT, by SomeeName).
+// and the bass parts of its pitch, tuner and headstock features, github.com/SomeeName/rs-extended-range, MIT, by
+// SomeeName).
 //
 // What lives here: the points that exist for a bass alone and the switch that says the fix is on. The rest of it is in
 // the parts that own the code around it: the song's setup per detector, the detector's open and lowest notes and the

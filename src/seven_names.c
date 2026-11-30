@@ -1,6 +1,6 @@
 // Seven-String Guitar (seven.h): the names part, a 7-string tuning's name ("B Standard 7Str"). A port of rs7string's
-// tuning names (github.com/SomeeName/rs7string, MIT, by SomeeName: src/features/tuner/tuningname.cpp, hooks_names.cpp
-// and hooks_wrap.cpp; docs/ARCHITECTURE.md section 8, its issue #15).
+// tuning names (github.com/SomeeName/rs-extended-range, MIT, by SomeeName: src/features/tuner/tuningname.cpp,
+// hooks_names.cpp and hooks_wrap.cpp; docs/ARCHITECTURE.md section 8, its issue #15).
 //
 // The game names a tuning by matching string0..5 of the arrangement's manifest Tuning against the six offsets of the
 // tuning definitions it has. A 7-string arrangement (the manifest key Rs7String6, the low B's offset) has six offsets

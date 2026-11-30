@@ -568,11 +568,12 @@ What each mod does, its settings, and how it differs from RSMods on Windows.
     The app's Seven-String page sets them. The colors and `lowrange` change while the game runs (the file is read
     again every half second), a spacing with the next instrument the game builds (a song for another instrument or
     string count), the switch, `string7_line`, `diagrams7` and the headstock's keys from the next start.
-  * A port of [rs7string](https://github.com/SomeeName/rs7string) by SomeeName, which patches the running Windows game.
-    Here the same changes are built into RS Re-ARMed as edits and mid points, and the library switches them on when the
-    game starts: in Learn & Play from RS Re-ARMed 1.12.0, on the Mac from 1.13.0. The chord diagrams and the headstock are built at
-    each start from your own game files by rs7string's recipes and programs (`data/rs7string`, checked against their
-    hashes); the three rebuilt menu files go in the game folder's `Update` folder (`rearmed-mods-<name>.gfx`).
+  * A port of [rs7string](https://github.com/SomeeName/rs-extended-range) by SomeeName, which patches the running
+    Windows game. Here the same changes are built into RS Re-ARMed as edits and mid points, and the library switches
+    them on when the game starts: in Learn & Play from RS Re-ARMed 1.12.0, on the Mac from 1.13.0. The chord diagrams
+    and the headstock are built at each start from your own game files by rs7string's recipes and programs
+    (`data/rs7string`, checked against their hashes); the three rebuilt menu files go in the game folder's `Update`
+    folder (`rearmed-mods-<name>.gfx`).
   * Checked in Learn & Play with DotCharter's Ave Mujica chart: seven strings, chord frames over the low B, and
     B STANDARD 7STR in the song list, on the song's page and in the tuner; a six-string song plays as before. Played with
     a guitar (2026-11-09): it works, with the song's chord diagrams and the seven-peg headstock shown.
@@ -832,8 +833,9 @@ SHA-256 in `STEMS_MODEL_SHA256`. A release build made by hand takes the model fr
   everyone who contributed: the features, their design, the settings and the default keys.
 - [RS Re-ARMed](https://github.com/bbelgg/rs-rearmed): the Mac build these mods run in, and its runtime headers in
   `include/rs-rearmed` (MIT).
-- [RS Extended Range](https://github.com/SomeeName/rs7string) (formerly rs7string) by SomeeName (MIT): Seven-String
-  Guitar and Plain Packages, their design, and the chord diagram recipes and headstock programs in `data/rs7string`.
+- [RS Extended Range](https://github.com/SomeeName/rs-extended-range) (formerly rs7string) by SomeeName (MIT):
+  Seven-String Guitar and Plain Packages, their design, and the chord diagram recipes and headstock programs in
+  `data/rs7string`.
 - [Demucs](https://github.com/facebookresearch/demucs) by Alexandre Défossez, Meta AI (MIT): Song Stems' separation, its
   model `htdemucs_6s` and the network `stems/convert` rewrites for the Neural Engine.
 - [RocksmithAudioBridge](https://github.com/Cheesewizard/RocksmithAudioBridge) by Cheesewizard (MIT): the idea of

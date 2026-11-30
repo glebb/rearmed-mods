@@ -1,5 +1,5 @@
-// Seven-String Guitar: a low B string, as rs7string (github.com/SomeeName/rs7string, MIT, by SomeeName) gives the
-// Windows game. A 7-string chart (DotCharter's: a seven-entry tuning, the manifest's Rs7String6, chord data in the
+// Seven-String Guitar: a low B string, as rs7string (github.com/SomeeName/rs-extended-range, MIT, by SomeeName) gives
+// the Windows game. A 7-string chart (DotCharter's: a seven-entry tuning, the manifest's Rs7String6, chord data in the
 // SNG's RS7X block) plays on a guitar built with seven strings: a seventh lane and string, its colour, the fret grid
 // and bars across seven, the low B detected and scored, the tuner starting on it. Six-string songs and bass are as
 // the game has them.

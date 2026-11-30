@@ -1,6 +1,6 @@
 // Seven-String Guitar (seven.h): the colours part's low B swap, as pure logic over the colour manager's eight-column
 // tables (tests/test_seven_colours.c): rs7string's SwapBassLowB / RestoreSlot4 (src/features/colours/native.cpp,
-// github.com/SomeeName/rs7string, MIT, by SomeeName).
+// github.com/SomeeName/rs-extended-range, MIT, by SomeeName).
 //
 // An extended bass (five or six strings, no guitar in the song) has its low B as native string 4, where a guitar has
 // its B string (grey-blue). The swap makes column 4 of every kind show column 6's colours (the pointers of all kinds,

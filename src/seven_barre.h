@@ -1,5 +1,5 @@
 // Seven-String Guitar (seven.h): the finger markers on the neck (the "hand shape" markers), pure logic. Ported from
-// rs7string (github.com/SomeeName/rs7string, MIT, by SomeeName): src/features/publish/grid.cpp (PhysicalRank,
+// rs7string (github.com/SomeeName/rs-extended-range, MIT, by SomeeName): src/features/publish/grid.cpp (PhysicalRank,
 // FingerSpan, FingerAnchor, BarreEntityScale, BarreClipScale), as of 1.0.0-beta.6. Used by seven_chdraw.c; no game
 // access, so tests/test_seven_barre.c runs it.
 //

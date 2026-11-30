@@ -1,7 +1,7 @@
 // Seven-String Guitar (seven.h): the chdraw part, a chord's note on the seventh string drawn as the game draws a
-// chord's notes. Ported from rs7string (github.com/SomeeName/rs7string, MIT, by SomeeName): src/features/nslot (its
-// N-slot render sites), src/features/chords (the chord loops over eight strings, the chord frame's span) and the chord
-// frame's fit in src/features/frets; its ARCHITECTURE section 7.
+// chord's notes. Ported from rs7string (github.com/SomeeName/rs-extended-range, MIT, by SomeeName): src/features/nslot
+// (its N-slot render sites), src/features/chords (the chord loops over eight strings, the chord frame's span) and the
+// chord frame's fit in src/features/frets; its ARCHITECTURE section 7.
 //
 // The game's own chord code draws the seventh string of a chord. The chords part hands that code a T8 record for
 // every chord template and a C8 record for every ChordNotes record (the game's record, then arrays of eight strings:

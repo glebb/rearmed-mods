@@ -1,5 +1,5 @@
 // Seven-String Guitar (seven.h): the tuner part, the tuner over eight slots with the low B first. A port of rs7string's
-// native 8-slot tuner session (github.com/SomeeName/rs7string, MIT, by SomeeName: src/features/tuner, its
+// native 8-slot tuner session (github.com/SomeeName/rs-extended-range, MIT, by SomeeName: src/features/tuner, its
 // tools/gen_tuner8s.py and gen_tuner8.py; docs/ARCHITECTURE.md sections 5 and 8).
 //
 // The session (UI_PlayerTuner) grows (380h bytes on Learn & Play, 458h on the Mac) and its per-string arrays have a
