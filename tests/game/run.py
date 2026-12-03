@@ -58,7 +58,7 @@ SNAP_SECS = 3
 FAKE_NOTES = (40, 35, 30, 23, 21)
 FAKE_FALLBACK = "tone:39.88,silence"
 # Capabilities a case may need that this runner or the builds do not have yet (gt_cases: needs=...)
-NOT_DRIVEN = {"coop_route"}
+NOT_DRIVEN = set()
 
 
 def fake_input(root):

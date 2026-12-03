@@ -40,7 +40,11 @@ TITLE, PROFILES, DIALOG, MAIN = "TitleScreen", "ProfileSelect", "SelectionListDi
 SONGS, SONG_PAGE, TUNER, HIGHWAY, PAUSE = ("LearnASong_Songs", "LearnASong_SongOptions", "LearnASong_PreSongTuner",
                                           "LearnASong_Game", "LearnASong_Pause")
 RIFF = "LearnASong_RiffRepeater"
-IN_SONG = (HIGHWAY, PAUSE, RIFF)
+# Multiplayer: its menu, the players' options, the tuner of both players, the split-screen song; Path/Input (the main
+# menu's Ctrl) and its list of inputs
+MP_MAIN, MP_OPTIONS, MP_TUNER, SPLIT = "MP_Main", "MP_Options", "LearnASong_PreSongTunerMP", "Split_Game"
+PATH_INPUT, INPUT_LIST = "MissionMenu", "InputSelectionListDialog"
+IN_SONG = (HIGHWAY, PAUSE, RIFF, SPLIT)
 
 
 class Stuck(Exception):

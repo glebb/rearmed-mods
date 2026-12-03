@@ -56,7 +56,9 @@ import stat
 import subprocess
 import sys
 import time
-import zlib
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # run with -I (run.py): its own folder
+import gt_log as L  # noqa: E402
 
 HOME = os.path.expanduser("~")
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -73,7 +75,6 @@ INSTALL_SH = os.path.join(REARMED, "tools", "play-native", "install.sh")
 GAMEFILES = os.path.join(REARMED, "tools", "play-native", "gamefiles.py")
 KEYFIFO_DIR = os.path.join(REARMED, "tools", "ws8", "keyfifo")
 STEAMID64_BASE = 76561197960265728
-PROFILE_KEY = "728B369E24ED0134768511021812AFC0A3C25D02065F166B4BCC58CD2644F29E"  # RSMods' PCSaveKey
 MIN_FREE = 3 << 30
 LAUNCHER_ID = "io.github.bbelgg.rs-rearmed.launcher.gametest"
 MOD_FILES = ("rearmed-mods.dylib", "songbridge.dylib", "librscompanion.dylib")
@@ -736,15 +737,12 @@ class Setup:
         remote = os.path.join(steam, account, "221680", "remote")
         lp = os.path.join(remote, "LocalProfiles.json")
         if os.path.isfile(lp):
-            raw = open(lp, "rb").read()
-            dec = subprocess.run(["openssl", "enc", "-d", "-aes-256-ecb", "-nopad", "-K", PROFILE_KEY],
-                                 input=raw[20:], capture_output=True).stdout
             try:
-                j = json.loads(zlib.decompressobj().decompress(dec).rstrip(b"\0").decode("utf-8"))
-            except (zlib.error, ValueError) as e:
+                listed = L.local_profiles(lp)
+            except (OSError, ValueError) as e:
                 out["note"] = "LocalProfiles.json not read: %s" % e
                 return out
-            for p in j.get("Profiles", []):
+            for p in listed:
                 pid = p.get("UniqueID")
                 out["profiles"].append({"name": p.get("PlayerName"), "id": pid,
                                         "file": "%s_PRFLDB" % pid if pid else None,
