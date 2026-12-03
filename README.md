@@ -544,7 +544,12 @@ What each mod does, its settings, and how it differs from RSMods on Windows.
   * Bass with five or six strings (a low B, and a high C): the bass gets the extra strings, in the same places, with
     its own tuning names, tuner, scoring and headstock. A four-string bass is the game's own. In local co-op the
     guitar and the bass each have their own arrangement's strings: a guitar with 7 and a bass with 5 play together,
-    each with their own notes, tuner and scoring.
+    each with their own notes, tuner and scoring. The bass's low B has the grey of the seventh string and a six-string
+    bass's high C the green of a guitar's B string (`bass_high_c_b`), in its tuner before the song too; with a guitar
+    in the song (co-op) the bass's notes and strings get them per player, and the guitar keeps its own B string's
+    color. In Emulated Bass (a bass arrangement played on a guitar) the colors are the bass's too, while the extra
+    strings are scored only on a bass. The low B and the high C bend like the E and the G next to them, and the finger
+    markers' barres go by the bass's strings' order (the low B lowest) at its own string gap.
   * Native charts: RS Extended Range's native N-string format (`*_rsxr_p.psarc`, a plain PSARC with the magic `PSXR`;
     manifests with `"ExtendedRange"` and a positional `Tuning`; charts whose body starts `SNXR`) is read: while the
     game loads a package, its manifests and its charts are translated to the form the unit reads. Plain Packages comes
@@ -563,9 +568,10 @@ What each mod does, its settings, and how it differs from RSMods on Windows.
     headstock's pegs), `string7_line` (1; 0: the added strings of every extended instrument aren't drawn, their lanes,
     notes and detection stay, and they're kept out of the sections' dimming; read at the start), `diagrams7` (1: the chord book's
     seventh row; read at the start), `lowrange` (1: the tuner hears the lowest string of an extended guitar or bass, and
-    no wrong-instrument warning in 7-string Drop A, A Standard and G Standard). Other values than those are logged, and
-    the key takes its default.
-    The app's Seven-String page sets them. The colors and `lowrange` change while the game runs (the file is read
+    no wrong-instrument warning in 7-string Drop A, A Standard and G Standard), `bass_high_c_b` (1: a six-string bass's
+    high C in a guitar's B string color, green unless RSMods changes it; 0: the high e's purple, as before 0.21). Other
+    values than those are logged, and the key takes its default.
+    The app's Seven-String page sets them. The colors, `bass_high_c_b` and `lowrange` change while the game runs (the file is read
     again every half second), a spacing with the next instrument the game builds (a song for another instrument or
     string count), the switch, `string7_line`, `diagrams7` and the headstock's keys from the next start.
   * A port of [rs7string](https://github.com/SomeeName/rs-extended-range) by SomeeName, which patches the running
@@ -603,11 +609,11 @@ What each mod does, its settings, and how it differs from RSMods on Windows.
   * Not checked in the game yet: a six-string bass (no chart was at hand), local co-op with two inputs, and the
     spacing keys' look. Each part that needs a mid point or edit an older RS Re-ARMed lacks stays off alone, and the
     log names the point.
-  * Known limits, as upstream's: in co-op with a guitar and a bass, the bass's low B's glow, fret wires and scale
-    markers use the guitar's B color; a rare wrong tail color on a six-string bass in Riff Repeater; co-op setups made
-    back to back within five seconds. Not upstream's: the finger markers' barres of a 5/6-string bass go by its slots,
-    not its strings' order (a barre over the low B and the E is drawn from the E up); with a guitar `spacing_*`, a barre
-    marker of up to six strings keeps the stock length. Parts the Mac can't have are named in the log (`unsupported` in
+  * Known limits, as upstream's: in co-op with a guitar and a bass, the bass's low B's glow, fret wires, scale markers
+    and chord diagram dots use the guitar's B color, and the high C's its high e color (only notes and strings are per
+    player; on the Mac the chord diagram follows the first player's instrument); a rare wrong tail color on a six-string bass
+    in Riff Repeater; co-op setups made back to back within five seconds. Not upstream's: with a guitar `spacing_*`, a
+    barre marker of up to six strings keeps the stock length. Parts the Mac can't have are named in the log (`unsupported` in
     RS Re-ARMed's `mids.map`).
   * Songs with more than five arrangements: not this unit's, but RS Re-ARMed's own fix (`RS_MODS_ARRANGEMENTS`): the
     Learn a Song page of the original game crashes on them; with the fix its other arrangements scroll, four at a

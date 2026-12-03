@@ -189,7 +189,8 @@ static void tick(void) {
 // The game says a tone only as it changes, too late for a plug-in whose state takes half a second to load. But a loaded
 // song has its changes (sng_song_tones: a time and a slot each), and the arrangement's manifest has each slot's tone, so
 // the host gets both as the song loads: "plan SONG", a "plantone SLOT KNOB=VALUE ... @chain=GEAR,..." for each slot the song uses (0
-// Tone_Base, 1 to 4 Tone_A to Tone_D), "planat TIME:SLOT ..." and "planend". Which manifest: the song's arrangements
+// Tone_Base, 1 to 4 Tone_A to Tone_D), "planat TIME:SLOT ..." and "planend". A change to a slot past Tone_D (RS Extended
+// Range's Tone_E to Tone_Z, 1.0.0-beta.7) has no tone here and is passed over, as the game passes it over. Which manifest: the song's arrangements
 // whose levels are as many as the loaded song's and which have a tone in every slot its changes name. Where they differ in a slot the song uses, no plan: the host then
 // learns the song's changes as they come.
 enum { MAX_CHANGES = 128, PLAN_TEXT = 6 * SONG_PLAN_GEAR };
@@ -230,6 +231,8 @@ static void song_loaded(rc_mid_frame *f, void *user) {
     g_changes[g_nchanges++].slot = RC_LD(int32_t, tones + i + 4) + 1;
   }
   g_levels = (int)(level_bytes / (size_t)RC_OFF(sng_level_size));
+  if (bytes / 8 > MAX_CHANGES)  // the plan has the first ones; the later ones reach the host as the game makes them
+    fprintf(stderr, "[rsmods] tone host: the song has %zu tone changes, the plan the first %d\n", bytes / 8, MAX_CHANGES);
   g_loaded++;
   pthread_cond_signal(&g_plan_wake);
   pthread_mutex_unlock(&g_plan_lock);
@@ -284,7 +287,9 @@ static void make_plan(const char *song, const uint8_t key[32], char *out, size_t
   for (int s = 0; s < SONG_PLAN_SLOTS; s++)
     if (used[s] && *got[k].gear[s]) len += (size_t)snprintf(out + len, n - len, "plantone %d%s\n", s, got[k].gear[s]);
   len += (size_t)snprintf(out + len, n - len, "planat");
-  for (int i = 0; i < changes && len + 32 < n; i++) len += (size_t)snprintf(out + len, n - len, " %.3f:%d", ch[i].at, ch[i].slot);
+  for (int i = 0; i < changes && len + 32 < n; i++)
+    if (ch[i].slot >= 0 && ch[i].slot < SONG_PLAN_SLOTS)  // past Tone_D: passed over (above)
+      len += (size_t)snprintf(out + len, n - len, " %.3f:%d", ch[i].at, ch[i].slot);
   snprintf(out + len, n - len, "\nplanend\n");
   fprintf(stderr, "[rsmods] tone host: %s: a plan of %d changes, %d levels, from %d of its manifests%s\n", song, changes, levels,
           found[k], k ? " (none with as many levels)" : "");

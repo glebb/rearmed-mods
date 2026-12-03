@@ -28,6 +28,10 @@
 // The base MIDI note of bass string 4 (23, B0) or 5 (48, C3) when `strings` (0, 5 or 6) includes it, else
 // SEVEN_BASS_NO_BASE (rsxrbass::ExtraBase): a 5-string bass has no string 5
 int seven_bass_extra_base(unsigned string, unsigned strings);
+// The chart's bass string count, for the colours: 5 or 6 for a bass block (instrument 1, 5 or 6 strings) whatever the
+// detector, else 0. In Emulated Bass (a bass arrangement played on a guitar) the game gives the player a guitar detector,
+// so the song's count below is 0, but the highway still shows the bass strings (rsxrbass::ChartStrings, 1.0.0-beta.7).
+unsigned seven_bass_chart_strings(int has_block, int block_instrument, int block_strings);
 // The song's bass string count: 5 or 6 for a bass block (instrument 1, 5 or 6 strings) on a bass detector, else 0
 unsigned seven_bass_song_strings(int has_block, int block_instrument, int block_strings, int det_instrument);
 // The lowest open MIDI note of an active song: `stock` lowered to base + tuning of every extra string

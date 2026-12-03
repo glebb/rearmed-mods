@@ -7,10 +7,14 @@ int seven_bass_extra_base(unsigned string, unsigned strings) {
   return string == 4 ? 23 : 48;
 }
 
-unsigned seven_bass_song_strings(int has_block, int block_instrument, int block_strings, int det_instrument) {
-  if (!has_block || block_instrument != SEVEN_BASS_BLOCK_INSTRUMENT || det_instrument != SEVEN_DET_BASS) return 0;
+unsigned seven_bass_chart_strings(int has_block, int block_instrument, int block_strings) {
+  if (!has_block || block_instrument != SEVEN_BASS_BLOCK_INSTRUMENT) return 0;
   if (block_strings < 5 || block_strings > 6) return 0;
   return (unsigned)block_strings;
+}
+
+unsigned seven_bass_song_strings(int has_block, int block_instrument, int block_strings, int det_instrument) {
+  return det_instrument == SEVEN_DET_BASS ? seven_bass_chart_strings(has_block, block_instrument, block_strings) : 0;
 }
 
 int seven_bass_lowest(int stock, const int16_t tuning[6], unsigned strings) {
