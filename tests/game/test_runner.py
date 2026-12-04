@@ -10,6 +10,7 @@ are on this Mac's drives; a test whose log is not there is skipped.
 """
 import json
 import os
+import shutil
 import re
 import sys
 import tempfile
@@ -730,6 +731,15 @@ class TestLock(unittest.TestCase):
                     json.dump({"pid": 999999, "by": "rearmed-mods tests/game/run.py"}, f)
                 other.acquire(wait=1, every=0.1)
                 other.release()
+                self.assertEqual([n for n in os.listdir(d) if "stale" in n], [])  # the moved-aside copy removed
+                # a live process of another user (os.kill: PermissionError) holds its lock
+                os.mkdir(p)
+                with open(os.path.join(p, "owner.json"), "w") as f:
+                    json.dump({"pid": 1, "by": "rearmed-mods tests/game/run.py"}, f)
+                if os.getuid() != 0:
+                    with self.assertRaises(G.Stuck):
+                        G.Lock(p, say=lambda *a: None).acquire(wait=0.3, every=0.1)
+                shutil.rmtree(p)
                 # someone else's lock is not
                 os.mkdir(p)
                 with self.assertRaises(G.Stuck):

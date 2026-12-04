@@ -47,7 +47,8 @@ the game's own volume, and both drives are nearly full, so nothing here copies a
                                         events.sock (bound by the runner), what it learned
     <root>/runner/fake-cycle.wav        the test input's channel 1 (below), made by the runner from fixtures/audio
     <root>/runs/<stamp>/<edition>/_gN/  each game start: game.log (game-2.log after a restart), launch-N.json,
-                                        netguard.log, events.jsonl, snaps-N/ (pruned as they age)
+                                        netguard.log (netguard-N.log after a restart), events.jsonl, snaps-N/
+                                        (pruned as they age)
     <root>/runs/<stamp>/<edition>/<case>/
         game.log, companion.log, events.jsonl, keyfifo.log (the case's slices), snap/*.png, RSMods.ini (as run),
         result.json
@@ -188,8 +189,8 @@ recovers.
 1. `setup.py` (re)places the parts in the test installs and writes `builds.json` and `profiles.json` (quick when
    nothing changed); `--no-setup` skips it.
 2. The cases are planned into game starts (above). For each start: the lock taken, then `dlc/gametest/` filled and
-   `RSMods.ini` written (another run may use the installs until then: setup.py empties `dlc/gametest/`), the game
-   started as builds.json says (the executable directly, so `DYLD_INSERT_LIBRARIES` keeps the
+   `RSMods.ini` written (another run may use the installs until then: the runner empties `dlc/gametest/` itself,
+   under the lock), the game started as builds.json says (the executable directly, so `DYLD_INSERT_LIBRARIES` keeps the
    network guard and keyfifo), with `RS_MODS_LOG=1 RS_STEAM_LOG=1 RS_SONGBRIDGE_LOG=1 RS_FULLSCREEN=0`, the
    companion's data folder, the test input and the snapshots; the network guard's `mode=block` awaited; the title,
    the profile and the main menu; the DLC mounted.

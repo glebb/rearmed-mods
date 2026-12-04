@@ -195,6 +195,7 @@ static int apply(uint8_t *definition, uint32_t player) {
 // ---- the registration store: a player's extra tones' resources, loaded by the game's registration into records of
 // the mod's (rs-extended-range's NativeRegistration)
 static uint8_t *g_store[2], *g_fake_manager, *g_view;
+static size_t g_view_size;  // the view's records pointer and the bytes before it, at least 0x20
 static int g_store_used[2];
 static size_t record_size(void) { return 3 * (size_t)psize(); }  // begin, end, capacity
 
@@ -214,7 +215,7 @@ static int store_register(uint8_t *definition, uint32_t player, uint32_t slot) {
   uint8_t *s = g_store[player];
   // The game reads the manager's store and the store's records only: a view, moved on so that its slot 0 is the
   // record of this slot
-  memset(g_view, 0, 0x20);
+  memset(g_view, 0, g_view_size);
   put_ptr(g_view + RC_OFF(tone_store_records), s + record_size() * seven_tone_store_shift(player, slot));
   put_ptr(g_fake_manager + RC_OFF(tone_manager_store), g_view);
   g_store_used[player] = 1;
@@ -580,17 +581,26 @@ int seven_tones_init(void) {
     return 0;
   }
   if (!seven_mids_optional("extended tones (Tone_E..Tone_Z)", pts, (int)(sizeof pts / sizeof *pts))) return 0;
+  // Every offset and slot the part reads: a missing one is RC_NO_OFF, which would be read as an address
   if (!RC_ADDR(tone_apply_def) || !RC_ADDR(tone_register_def) ||
       !(wide ? RC_ADDR(tone_record_free) : RC_ADDR(tone_resources_free)) || !RC_ADDR(tone_manager) ||
-      !RC_ADDR(tone_context) || !RC_HAS_OFF(tone_session_defs) || !RC_HAS_OFF(json_node_string_slot) ||
-      !RC_HAS_OFF(json_wrapped_node) || !RC_HAS_OFF(sng_song_tones) || !RC_HAS_OFF(efd_str_size) ||
-      !RC_HAS_OFF(efd_str_inline)) {
+      !RC_ADDR(tone_context) || !RC_HAS_OFF(tone_session_defs) || !RC_HAS_OFF(tone_session_keys) ||
+      !RC_HAS_OFF(tone_session_arrangement) || !RC_HAS_OFF(tone_session_player) || !RC_HAS_OFF(tone_session_song) ||
+      !RC_HAS_OFF(tone_session_time) || !RC_HAS_OFF(tone_context_profiles) || !RC_HAS_OFF(tone_profiles_root) ||
+      !RC_HAS_OFF(tone_manager_store) || !RC_HAS_OFF(tone_store_records) || !RC_HAS_OFF(json_node_string_slot) ||
+      !RC_HAS_OFF(json_node_add_ref_slot) || !RC_HAS_OFF(json_node_release_slot) ||
+      !RC_HAS_OFF(json_node_member_slot) || !RC_HAS_OFF(json_node_object_slot) ||
+      !RC_HAS_OFF(json_node_unwrap_slot) || !RC_HAS_OFF(json_value_find_slot) || !RC_HAS_OFF(json_array_items) ||
+      !RC_HAS_OFF(json_string_text) || !RC_HAS_OFF(json_wrapped_ref) || !RC_HAS_OFF(json_ref_node) ||
+      !RC_HAS_OFF(json_wrapped_node) || !RC_HAS_OFF(std_vector_begin) || !RC_HAS_OFF(std_vector_end) ||
+      !RC_HAS_OFF(sng_song_tones) || !RC_HAS_OFF(efd_str_size) || !RC_HAS_OFF(efd_str_inline)) {
     rsm_log("seven-string: extended tones (Tone_E..Tone_Z) off: this game's tables lack some of their names");
     return 0;
   }
   const size_t store = record_size() * SEVEN_TONE_RECORDS, manager = (size_t)RC_OFF(tone_manager_store) + 8;
+  g_view_size = (size_t)RC_OFF(tone_store_records) + 8 > 0x20 ? (size_t)RC_OFF(tone_store_records) + 8 : 0x20;
   if (!make_strings() || !(g_def_cell = rc_guest_alloc(8)) || !(g_reg_cell = rc_guest_alloc(8)) ||
-      !(g_fake_manager = rc_guest_alloc(manager)) || !(g_view = rc_guest_alloc(0x20)) ||
+      !(g_fake_manager = rc_guest_alloc(manager)) || !(g_view = rc_guest_alloc(g_view_size)) ||
       !(g_store[0] = rc_guest_alloc(store)) || !(g_store[1] = rc_guest_alloc(store))) {
     rsm_log("seven-string: extended tones (Tone_E..Tone_Z) off: no game memory");
     return 0;

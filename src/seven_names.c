@@ -537,8 +537,11 @@ static void on_tsum_ret(rc_mid_frame *f, void *user) {
   const int stock = RC_LD(int32_t, c.sum), moved = seven_sort_sum(c.packed, stock);
   char key0[TEXT_MAX], key[TEXT_MAX];
   read_text(c.key, key0, sizeof key0);
+  // The sum and the key move together: a key that can't be read (a stock one is never empty) or extended leaves the
+  // row as the game wrote it, rather than in an extended group under a stock key or with a key built from nothing
+  if (!key0[0] || !seven_sort_key(key, sizeof key, c.packed, key0)) return;
   RC_ST(int32_t, c.sum, moved);
-  if (seven_sort_key(key, sizeof key, c.packed, key0) && strcmp(key, key0)) put_text(c.key, key);
+  if (strcmp(key, key0)) put_text(c.key, key);
   if (g_sort_logs > 0) {
     g_sort_logs--;
     // its own budget, not nlog's: a list of many extended charts leaves the names' lines theirs

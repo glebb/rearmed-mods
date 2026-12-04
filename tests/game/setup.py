@@ -59,6 +59,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # run with -I (run.py): its own folder
 import gt_log as L  # noqa: E402
+from gt_game import LOCK_DIR  # noqa: E402
 
 HOME = os.path.expanduser("~")
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -765,16 +766,19 @@ class Setup:
         for p in (self.root, self.games):
             os.makedirs(p, exist_ok=True)
         say("game tests' installs: root %s, games %s" % (self.root, self.games))
-        owner = load_json(os.path.join(self.root, ".game-lock", "owner.json")) or {}
-        if owner.get("pid"):  # run.py's lock: its game reads these files
+        # run.py's lock: its game reads these files. The runner takes the one lock of this Mac (gt_game.LOCK_DIR),
+        # whatever its root; the root's own is checked too
+        for lock in sorted({os.path.join(self.root, ".game-lock"), LOCK_DIR}):
+            owner = load_json(os.path.join(lock, "owner.json")) or {}
+            if not owner.get("pid"):
+                continue
             try:
                 os.kill(int(owner["pid"]), 0)
-                raise Fail("%s (pid %s) holds %s: wait for its run to end" % (
-                    owner.get("by", "a run"), owner["pid"], os.path.join(self.root, ".game-lock")))
+                raise Fail("%s (pid %s) holds %s: wait for its run to end" % (owner.get("by", "a run"), owner["pid"], lock))
             except (ProcessLookupError, ValueError):
                 pass
             except PermissionError:
-                raise Fail("pid %s holds %s" % (owner["pid"], os.path.join(self.root, ".game-lock")))
+                raise Fail("pid %s holds %s" % (owner["pid"], lock))
         for p in (self.root, self.games):
             if free_bytes(p) < MIN_FREE:
                 raise Fail("%s has under 3 GB free" % p)
