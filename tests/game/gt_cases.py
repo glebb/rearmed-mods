@@ -334,6 +334,38 @@ def r_chart_song(chart_name, hold=25):
     return route
 
 
+def r_tones(ctx):
+    """The tones song: once the chart has changed to Tone_E (5 s), pause, TUNER (the third entry) and back to the song
+    (the game sets the song's tone again: the mod's Tone_E, not the game's Base), Esc back to the pause menu,
+    RESUME, then play until the checks are in, out."""
+    d = ctx.d
+    ch = ctx.chart("tones")
+
+    def at_tuner(d):
+        ctx.snap("tuner")
+
+    R.learn_song(d, ch["key"], ch["search"], tuner=at_tuner)
+    ctx.until(["the first change"], 30)
+    R.pause(d)
+    R.pause_menu_top(d)
+    for _ in range(2):
+        d.key("down")
+        d.poll(0.6)
+    d.press("return", lambda: d.screen != PAUSE, settle=1.0, retry=3, tries=2)
+    ctx.snap("in_song_tuner")
+    d.note("the pause menu's TUNER: %s" % d.screen)
+    tuner = d.screen
+    if tuner not in (HIGHWAY, PAUSE):  # the tuner (Tuner): Esc leaves it for the pause menu (Delete does nothing)
+        d.press("esc", lambda: d.screen != tuner, settle=1.0, retry=4, tries=3)
+    if d.screen == PAUSE:  # RESUME
+        R.pause_menu_top(d)
+        d.press("return", HIGHWAY, settle=0.3, retry=3, tries=2)
+    ctx.until(ctx.in_song_checks(), 45)
+    ctx.snap("highway")
+    R.exit_song(d)
+    R.home(d)
+
+
 def r_songbridge(ctx):
     ch = ctx.chart(ctx.case.charts_other[0])
     song_route(lambda c: ch["key"], lambda c: ch["search"], hold=15)(ctx)
@@ -489,6 +521,37 @@ def checks_alternates(ctx):
         C("the last arrangement (the Bass) played", r"^\[rsmods\] seven-string: tuner: session 0x[0-9a-f]+: 4 strings",
           src="rearmed-mods src/seven_tuner.c:122"),
     ]
+
+
+def checks_tones(ctx):
+    """The made-up song whose Lead names Tone_A..Tone_F and changes to Tone_E and Tone_F (fixtures.py TONES_CHANGES):
+    the mod plays every change itself, on both editions alike."""
+    ch = ctx.chart("tones")
+    src = "rearmed-mods src/seven_tones.c"
+    t = r"^\[rsmods\] seven-string: tones: "
+    out = playing_checks(ch["key"]) + freed_checks() + [
+        C("extended tones on", r"^\[rsmods\] seven-string: extended tones \(Tone_E\.\.Tone_Z\): on",
+          src=src + " seven_tones_init").at("session"),
+        C("the manifest's extra tones read", t + r"arrangement [0-9a-f]{32}: extra tones E,F$", src=src + " on_load")
+        .at("session"),
+        C("the arrangement played by the mod", t + r"player 1's arrangement [0-9a-f]{32}: extra tones E,F, played by "
+          r"the mod", src=src + " observe"),
+        C("no tone refused", t + r"player \d: .* not applied", forbid=True, src=src + " handle"),
+        C("no registration refused", t + r"player \d: Tone_. \(.*\) registered: no", forbid=True,
+          src=src + " register_extras"),
+        C("the first change", t + r"player 1: the first tone change, 4 at ", src=src + " observe"),
+    ]
+    for x in "EF":
+        out.append(C("Tone_%s registered" % x, t + r"player 1: Tone_%s \(GameTestTone%s\) registered: yes" % (x, x),
+                     src=src + " register_extras"))
+    # Base before the first change, then each tone as the chart changes to it (the stock ones through the mod too)
+    for x in ("Base", "E", "F", "A", "B", "C", "D"):
+        key = "GameTestToneA" if x == "Base" else "GameTestTone" + x
+        out.append(C("Tone_%s applied" % x, t + r"player 1: Tone_%s applied \(%s\)" % (x, key), src=src + " handle"))
+    # the pause menu's tuner during Tone_E (r_tones): back in the song the tone is set again, the mod's, not Base
+    out.append(C("Tone_E again after the tuner", t + r"player 1: Tone_E applied again \(GameTestToneE\)",
+                 src=src + " handle"))
+    return out
 
 
 # The basic mods in a song: each mod's switch on (read live), its key, and the line it logs (rearmed-mods src/)
@@ -849,6 +912,9 @@ CASES = [
               ("Keybinds", "SceneDumpKey"): "X"}),
     Case("alternates", ["regression", "extended"], "the made-up package with 7 arrangements: the list scrolls, the "
          "last one plays", route=r_alternates, checks=checks_alternates, charts=("alternates",)),
+    Case("tones", ["regression", "extended"], "the made-up song whose Lead names six tones and changes to Tone_E and "
+         "Tone_F: each change applied by the mod, Tone_E again after the pause menu's tuner (both editions)",
+         route=r_tones, checks=checks_tones, charts=("tones",)),
     Case("coop", ["regression", "extended"], "Multiplayer with the co-op pair on the test input's channels 1 and 2: "
          "P1 7-string Lead, P2 5-string Bass, the split screen, pause, exit", route=r_coop, checks=checks_coop,
          charts=("nickelback",), needs=("fake_input", "two_profiles"), timeout=420),

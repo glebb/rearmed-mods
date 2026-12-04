@@ -93,6 +93,7 @@ int seven_headstock_init(void);
 int seven_bass_init(void);
 int seven_spacing_init(void);
 int seven_arrangements_init(void);
+int seven_tones_init(void);  // extended tones, Tone_E..Tone_Z (seven_tones.c)
 
 // What the parts share is declared in their own headers
 #include "seven_colours.h"

@@ -39,6 +39,7 @@ $cc "$here/tests/test_seven_native.c" -o "$out/test_seven_native"
 $cc -DGUEST32 "$here/tests/test_seven_native.c" -o "$out/test_seven_native32"
 $cc "$here/tests/test_seven_pitch.c" -o "$out/test_seven_pitch"
 $cc "$here/tests/test_seven_names.c" -o "$out/test_seven_names"
+$cc "$here/tests/test_seven_tones.c" -o "$out/test_seven_tones"
 $cc "$here/tests/test_seven_model.c" "$here/src/seven_model.c" -o "$out/test_seven_model"
 # Wave 2's tests of the packages: tests/test_<name>.link, if there, lists the extra sources and flags of its build
 # (paths from the repository's root; a package writes it instead of editing this file)
@@ -87,6 +88,7 @@ for n in seven_bass seven_spacing seven_arrangements seven_colours seven_headsto
 "$out/test_seven_chmatch"
 "$out/test_seven_pitch"
 "$out/test_seven_names"
+"$out/test_seven_tones"
 "$here/tests/test_tonehost_migrate.sh"
 
 cd "$here/gui"

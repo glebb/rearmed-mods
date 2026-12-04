@@ -42,8 +42,9 @@ not made or endorsed by the RSMods team, and not affiliated with Ubisoft. Rocksm
   too, for its hook points on the tone change and a song list's name.
 - Seven-String Guitar, Plain Packages and Nashville Numbers need RS Re-ARMed's edits and mid points: in Learn & Play
   from 1.12.0, on the Mac from 1.13.0; with an older one they stay off. RS Extended Range's native charts, 8-string
-  guitars, 5/6-string bass, local co-op and the spacing keys need RS Re-ARMed 1.21.0, released with this
-  library: with 1.20.0 or older those parts stay off and the log names what is missing. That RS Re-ARMed moved the
+  guitars, 5/6-string bass, local co-op and the spacing keys need RS Re-ARMed 1.21.0: with 1.20.0 or older those
+  parts stay off and the log names what is missing. Extended tones (Tone_E to Tone_Z) need RS Re-ARMed 1.22.0,
+  released with this library. That RS Re-ARMed moved the
   added strings' lines into a group of their own (`seven_line`), so rearmed-mods 0.18.0 and older lose those lines
   on it: update both together.
 - Pitch Shifter needs RS Re-ARMed's hook point on the guitar input: the Mac edition has it, Learn & Play from the RS
@@ -558,6 +559,17 @@ What each mod does, its settings, and how it differs from RSMods on Windows.
     listed. The mods' own readers (song lists, the key finder, Extended Range, Tone Host, Song Stems) read them too, and
     the form Song Bridge serves a native package in (its table and charts encrypted). On the Mac the game lists
     `*_m.psarc` only, so a native package needs that name there.
+  * Extended tones: a chart whose manifest names more tones than the game's five (Base, A to D), up to
+    `Tone_E` to `Tone_Z`, changes to them where its tone changes say so. For such an arrangement the mod plays every
+    change itself, the stock four too, through the game's own tone apply, and again where the game sets the tone
+    anew (a seek, the pause menu's tuner); a profile's custom tone for a slot (`LAS_ToneCustomData_ToneE`..) takes its
+    place as it does for A to D. Arrangements with only the stock tones are left to the game. A port of RS Extended
+    Range's tones (1.0.0-beta.7); its Tone Plan editor isn't here. It needs RS Re-ARMed 1.22.0 (its mid points
+    `seven_tone_*`, and in Learn & Play the call `rc_call_name_regs`); with an older one the part stays off and the
+    log says so. Tone Host follows A to D only. Run in the game tests on both editions (2026-12-03, `tones`): a
+    made-up Lead naming Tone_A to Tone_F, with eight changes among them: Tone_E and Tone_F registered, every change
+    applied in order, and Tone_E applied again after the pause menu's tuner. Not checked yet: hearing it with a
+    guitar, a profile's custom tone for E to Z, and a second player in co-op.
   * `SevenString`, `[Seven String]` `string6_N` and `string6_CB` (the low B's color, normal and colorblind; empty: light
     grey), `string7_N` and `string7_CB` (the eighth string's, empty: pink, FF66CC; upstream's `string7_color`),
     `ExtendedRangeColor` (on: with Extended Range Support on, its low string color), `ChordWideMisses`

@@ -144,6 +144,48 @@ class TestChecks(unittest.TestCase):
         self.assertEqual(c.evaluate({"game": ["[rsmods] seven-string: names: the song list / song pages: x"]})["status"],
                          L.FAIL)
 
+    def test_tones_checks(self):
+        class Ctx:
+            edition = "lp"
+
+            def chart(self, name):
+                return {"key": "GameTestTones", "search": "test t"}
+        arr = "0c20330c16554524b4838c2611fb1868"
+        t = "[rsmods] seven-string: tones: "
+        good = ["[rsmods] seven-string: extended tones (Tone_E..Tone_Z): on",
+                t + "arrangement %s: extra tones E,F" % arr,
+                "[rsmods] Play_GameTestTones: playing id 7",
+                t + "player 1's arrangement %s: extra tones E,F, played by the mod" % arr,
+                t + "player 1: Tone_E (GameTestToneE) registered: yes",
+                t + "player 1: Tone_F (GameTestToneF) registered: yes",
+                t + "player 1: Tone_Base applied (GameTestToneA)",
+                t + "player 1: the first tone change, 4 at 5.012 s"] + [
+                t + "player 1: Tone_%s applied (GameTestTone%s)" % (x, x) for x in "EFABCD"] + [
+                t + "player 1: Tone_E applied again (GameTestToneE)"]
+        r = results(C.checks_tones(Ctx()), good)
+        self.assertEqual(results(C.checks_tones(Ctx()), good[:-1])["Tone_E again after the tuner"]["status"], L.FAIL)
+        for c in C.checks_tones(Ctx()):
+            if not c.name.endswith("freed on exit"):
+                self.assertEqual(r[c.name]["status"], L.PASS, (c.name, r[c.name]))
+        # a refused tone or registration fails the case; a manifest with a third extra tone is another chart
+        bad = good + [t + "player 1: Tone_F not applied (the game's apply refused it)",
+                      t + "player 1: Tone_F (GameTestToneF) registered: no, the game refused it"]
+        r = results(C.checks_tones(Ctx()), bad)
+        self.assertEqual(r["no tone refused"]["status"], L.FAIL)
+        self.assertEqual(r["no registration refused"]["status"], L.FAIL)
+        r = results(C.checks_tones(Ctx()), [x.replace("E,F", "E,F,G") for x in good])
+        self.assertEqual(r["the manifest's extra tones read"]["status"], L.FAIL)
+        # the Mac: the same checks, and its off line now fails them
+        Ctx.edition = "mac"
+        r = results(C.checks_tones(Ctx()), good)
+        for c in C.checks_tones(Ctx()):
+            if not c.name.endswith("freed on exit"):
+                self.assertEqual(r[c.name]["status"], L.PASS, (c.name, r[c.name]))
+        off = ["[rsmods] seven-string: extended tones (Tone_E..Tone_Z) off: this RS Re-ARMed has no mid point "
+               "seven_tone_load", "[rsmods] Play_GameTestTones: playing id 7"]
+        r = results(C.checks_tones(Ctx()), off)
+        self.assertEqual(r["extended tones on"]["status"], L.FAIL)
+
     def test_coop_checks(self):
         class Ctx:
             def chart(self, name):
@@ -603,7 +645,8 @@ class TestSettingsAndPlan(unittest.TestCase):
         smoke = [c.name for c in C.select("smoke")]
         self.assertEqual(smoke, ["boot", "song", "bass", "pause_menu", "songbridge", "guitar7", "exit_save"])
         ext = {c.name for c in C.select("extended")}
-        self.assertEqual(ext, {"guitar7", "guitar8", "bass5", "headstock_removed", "alternates", "coop", "songbridge"})
+        self.assertEqual(ext, {"guitar7", "guitar8", "bass5", "headstock_removed", "alternates", "tones", "coop",
+                               "songbridge"})
         reg = {c.name for c in C.select("regression")}
         self.assertTrue({"score_attack", "guitarcade", "tools", "song_lists", "mods"} <= reg)
         self.assertFalse({"score_attack", "guitarcade"} & set(smoke))
