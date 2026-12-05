@@ -602,7 +602,7 @@ What each mod does, its settings, and how it differs from RSMods on Windows.
     one by one. A chart published for Windows (`_p.psarc`) has to be converted to a Mac archive (`_m.psarc`:
     the song files' and audio's folders, and a stock package's song files encrypted with the Mac's key) before the Mac
     game lists it; RS Re-ARMed and these mods have no converter for that. A native package keeps its charts plain
-    (`_rsxr_m.psarc`, the magic `PSXR` kept): a rocksmithconvert change, not released yet, converts one so.
+    (`_rsxr_m.psarc`, the magic `PSXR` kept): rocksmithconvert 3.1.0 converts one so.
   * Different: all or nothing, as in rs7string: a part that can't start leaves the guitar with six strings, and the log
     says why. rs7string's switches for its other code paths aren't here; its defaults are the behaviour. On the Mac the
     game's list of a chord's expected notes keeps six entries, where Learn & Play's holds eight: a chord of seven or eight
