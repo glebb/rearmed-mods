@@ -1,0 +1,85 @@
+# Runs the tests on every push of a branch and on every pull request, as the release workflow (release.yml) runs them:
+# ./test.sh on macOS, with the Xcode the releases are built with, and on Linux linux/container-build.sh --test
+# (./test.sh with the settings app's window on a virtual display, then the library and the AppImage, in a container of
+# Ubuntu 22.04), with its check that the library asks for no newer C library than Ubuntu 22.04's. The AppImage is kept
+# for a week as an artifact of the run, for trying the change; nothing is signed, tagged or released, and no secret is
+# used.
+# A pull request from a branch of this repository is tested by that branch's pushes, so only one from a fork gets runs
+# of its own. A newer push to a branch, or update of a pull request, cancels the run still going for it. On a public
+# repository GitHub's standard runners, the two here included, cost nothing.
+name: Tests
+
+on:
+  push:
+    branches: ["**"]  # (a tag is of a commit its branch has tested)
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mac:
+    name: Mac
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
+    # The image with Xcode 27 (macOS 27), and of its Xcodes the one the releases are built with
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tools
+        run: |
+          set -eu
+          [ -d "$DEVELOPER_DIR" ] || { echo "::error::the runner has no $DEVELOPER_DIR"; ls /Applications | grep -i xcode; exit 1; }
+          sw_vers -productVersion
+          xcodebuild -version
+          echo "SDK $(xcrun --show-sdk-version)"
+          clang --version | head -1
+          swift --version 2>&1 | head -1
+
+      - name: Tests
+        run: ./test.sh
+
+  linux:
+    name: Linux
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      # the runner's Docker, for linux/container-build.sh's container of Ubuntu 22.04 (linux/Containerfile)
+      CONTAINER_ENGINE: docker
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version
+        id: version
+        run: echo "version=$(cat VERSION)" >> "$GITHUB_OUTPUT"
+
+      - name: Tests and build
+        run: linux/container-build.sh --test
+
+      - name: Check
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -eu
+          lib=build/linux/AppDir/usr/share/rearmed-mods/linux/gui/rearmed-mods.so
+          [ -f "$lib" ] || { echo "::error::the AppImage has no rearmed-mods.so"; exit 1; }
+          # it asks for no newer C library than Ubuntu 22.04's, the oldest system the edition is for
+          need=$(objdump -T "$lib" | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1)
+          echo "rearmed-mods.so asks for $need"
+          [ "$(printf '%s\n' "$need" GLIBC_2.35 | sort -V | tail -1)" = GLIBC_2.35 ] || { echo "::error::rearmed-mods.so asks for $need"; exit 1; }
+          sha256sum "build/linux/Re-ARMed_Mods-$VERSION-x86_64.AppImage"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Re-ARMed-Mods-${{ steps.version.outputs.version }}-linux
+          path: build/linux/Re-ARMed_Mods-${{ steps.version.outputs.version }}-x86_64.AppImage
+          if-no-files-found: error
+          retention-days: 7

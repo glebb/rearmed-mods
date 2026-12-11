@@ -810,7 +810,8 @@ linux/                   the Linux edition (linux/README.md): what the library t
 tonehost/                rs-tonehost: the add-on that hosts your own plug-in, and its Helix Native setup
 stems/                   rs-stems: the add-on that takes a part out of a song (Song Stems), and how its model is made
 docs/how-it-works.md     how the library works with RS Re-ARMed
-.github/workflows/       release.yml: builds the app and the AppImage and makes a release (see Releases)
+.github/workflows/       release.yml: builds the app and the AppImage and makes a release (see Releases); tests.yml:
+                         runs the tests on every push and pull request (see Tests)
 ```
 
 A mod is an `rsm_mod` (`rsmods.h`): a tick each frame, key events, song changes, Wwise event filtering. Key events don't
@@ -862,7 +863,9 @@ the same key names, and no two actions on one default key. A mod's work in the g
 app's tests of the settings file, the store, the library and the backups on its modules; its window tests need GTK 3
 and a display. On Linux `./test.sh` builds the library's tests with what `linux/` has in macOS's place, and runs that
 code's own test (`linux/test_compat.c`); those that need the Mac are left out (`test.sh` names them).
-`linux/container-build.sh --test` runs them in the container the AppImage is built in.
+`linux/container-build.sh --test` runs them in the container the AppImage is built in. On GitHub the workflow
+[`tests.yml`](.github/workflows/tests.yml) runs both, `./test.sh` on macOS and `linux/container-build.sh --test`, on
+every push of a branch and every pull request from a fork, and keeps the run's AppImage for a week.
 `stems/test.sh` has `rs-stems`' own tests, which need game data and the model ([`stems/README.md`](stems/README.md)).
 
 ### Files from elsewhere
