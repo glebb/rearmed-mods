@@ -16,6 +16,7 @@ final class SettingsStore: ObservableObject {
     @Published private(set) var problem: String?
 
     private var lastModified: Date?
+    private var unreadable = false  // RSMods.ini is there but couldn't be read: nothing is saved over it
     private var timer: Timer?
 
     var iniURL: URL { gameFolder.appendingPathComponent("RSMods.ini") }
@@ -148,11 +149,18 @@ final class SettingsStore: ObservableObject {
             .filter { FileManager.default.fileExists(atPath: $0.path) }
         let keep = Int(value(Section.guiSettings, "NumberOfBackups")) ?? 50
         DispatchQueue.global(qos: .utility).async {
-            let made = folders.flatMap { ProfileBackups.backUp(gameFolder: $0, keep: keep) }
-            DispatchQueue.main.async {
-                self.status = made.isEmpty ? "The profiles haven't changed since their last backup"
-                                           : "Backed up the profiles (\(made.count) save folder\(made.count == 1 ? "" : "s"))"
+            var failed: [String] = []
+            let made = folders.flatMap { folder in
+                ProfileBackups.backUp(gameFolder: folder, keep: keep, failed: { failed.append($0) })
             }
+            let found = folders.contains {
+                !ProfileBackups.saveFolders(steamFolder: ProfileBackups.steamFolder(of: $0)).isEmpty
+            }
+            let status = !failed.isEmpty ? "Couldn't back up the profiles: \(failed[0])"
+                : !made.isEmpty ? "Backed up the profiles (\(made.count) save folder\(made.count == 1 ? "" : "s"))"
+                : !found ? "No profiles found to back up"
+                : "The profiles haven't changed since their last backup"
+            DispatchQueue.main.async { self.status = status }
         }
     }
 
@@ -232,18 +240,26 @@ final class SettingsStore: ObservableObject {
 
     func reload() {
         problem = nil
+        unreadable = false
         guard folderExists else {
             ini = IniDocument()
             lastModified = nil
             problem = "The game folder wasn't found. Install RS Re-ARMed, or choose its folder."
             return
         }
-        if let text = try? String(contentsOf: iniURL, encoding: .utf8) {
-            ini = IniDocument(text: text)
+        do {
+            // (bytes that aren't UTF-8 read as U+FFFD, as on Linux: only a file that can't be read at all stops saves)
+            ini = IniDocument(text: String(decoding: try Data(contentsOf: iniURL), as: UTF8.self))
             status = "Loaded RSMods.ini"
-        } else {
+        } catch {
             ini = IniDocument()
-            status = "No RSMods.ini yet: it is created when you change a setting"
+            if FileManager.default.fileExists(atPath: iniURL.path) {
+                // (not permitted, a folder of that name): a save would lose what it holds
+                unreadable = true
+                problem = "Couldn't read RSMods.ini: \(error.localizedDescription)"
+            } else {
+                status = "No RSMods.ini yet: it is created when you change a setting"
+            }
         }
         lastModified = modificationDate()
     }
@@ -258,6 +274,10 @@ final class SettingsStore: ObservableObject {
     private func save() {
         guard folderExists else {
             problem = "Not saved: the game folder wasn't found."
+            return
+        }
+        guard !unreadable else {  // the problem says why
+            status = "Not saved: RSMods.ini couldn't be read."
             return
         }
         do {
