@@ -221,8 +221,8 @@ What each mod does, its settings, and how it differs from RSMods on Windows.
 
 * **Start On Secondary Monitor**
   * When the game starts, its window moves to the screen whose top left corner is `SecondaryMonitorXPosition`,
-    `SecondaryMonitorYPosition`: in points, from the top left of the main screen, down (the app's **Choose Screen** fills
-    them in).
+    `SecondaryMonitorYPosition`: in points, from the top left of the main screen, down. The app's **Screen** list fills
+    them in from the screen picked, and its **Other position** shows them to type.
   * `SecondaryMonitor`, `[Mod Settings] SecondaryMonitorXPosition` (0), `SecondaryMonitorYPosition` (0)
   * As in RSMods, it's meant for the game in a window, at that screen's size. In full screen the window fills that
     screen, but the game keeps the resolution of the main screen, and its own full screen switch brings it back there.

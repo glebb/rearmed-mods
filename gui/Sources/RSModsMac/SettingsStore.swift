@@ -129,7 +129,8 @@ final class SettingsStore: ObservableObject {
     // A whole number in [Mod Settings], or another section
     func number(_ key: String, scale: Double = 1, section: String = Section.settings) -> Binding<Double> {
         Binding(get: {
-            (Double(self.value(section, key)) ?? 0) / scale
+            let v = Double(self.value(section, key)) ?? 0
+            return (v.isFinite ? v : 0) / scale  // (nan, inf: no number the mods read, so 0)
         }, set: { v in
             self.set(section, key, String(Int((v * scale).rounded())))
         })
