@@ -6,6 +6,14 @@
 // RS Re-ARMed's window: a titled window, or in full screen a borderless one the size of the screen (rsp_shell.m,
 // goFullScreen). A window goes with its top left corner to the point; a full screen one fills the screen the point is on.
 // AppKit wants the main thread: the move is sent there.
+//
+// On Linux the window is SDL's (RS Re-ARMed's linux/src/shell.c), made after the mods have loaded, and the program
+// starts it on the screen a mod asks for (rs_window_screen, its src/rsl.h) before it first goes full screen: once it
+// is, it can't go to another screen (KWin keeps a full-screen window on its output), so the mod asks from its
+// constructor. Full screen goes to that screen on X11 and Wayland; a window does on X11, while Wayland places windows
+// itself. On Linux the point is in the desktop's own coordinates, as SDL has them and the settings app writes them
+// (pixels on X11, logical pixels on Wayland): GDK has no main screen on Wayland, and its first need not be SDL's.
+#ifdef __APPLE__
 #include <dispatch/dispatch.h>
 #include <objc/message.h>
 #include <objc/runtime.h>
@@ -91,3 +99,26 @@ static void tick(void) {
 }
 
 const rsm_mod rsm_mod_secondary_monitor = {"secondary_monitor", tick, NULL, NULL, NULL};
+
+#else  // Linux: the program's window, which starts on the screen asked for
+#include <dlfcn.h>
+#include <stdio.h>
+
+#include "rsmods.h"
+
+__attribute__((constructor)) static void init(void) {
+  rsm_ini_poll();
+  if (!rsm_on("SecondaryMonitor")) return;
+  long x = rsm_long("SecondaryMonitorXPosition", 0), y = rsm_long("SecondaryMonitorYPosition", 0);
+  int (*screen)(int, int) = (int (*)(int, int))dlsym(RTLD_DEFAULT, "rs_window_screen");
+  if (!screen)
+    fprintf(stderr, "[rsmods] Start On Secondary Monitor: this RS Re-ARMed can't choose the window's screen; a later "
+            "one can\n");
+  else if (!screen((int)x, (int)y))
+    fprintf(stderr, "[rsmods] Start On Secondary Monitor: the game's window was made already\n");
+  else
+    rsm_log("secondary monitor: the game starts on the screen at %ld, %ld", x, y);
+}
+
+const rsm_mod rsm_mod_secondary_monitor = {"secondary_monitor", NULL, NULL, NULL, NULL};
+#endif
