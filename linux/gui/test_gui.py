@@ -320,10 +320,13 @@ class TheStore(Folders):
             st.use(self.game)
             self.assertTrue(st.problem.startswith("Couldn't read RSMods.ini: "), st.problem)
             st.toggle("Fretless", False)
+            reloads = st.reloads
+            self.assertFalse(st.reload_if_changed())  # tried again, still unreadable: the page isn't drawn again
+            self.assertEqual(st.reloads, reloads)
             os.chmod(path, 0o644)
             with open(path) as f:
                 self.assertEqual(f.read(), text)
-            st.use(self.game)                 # read again once it can be: saved as before
+            self.assertTrue(st.reload_if_changed())   # read again once it can be, though chmod left its date
         self.assertIsNone(st.problem)
         st.toggle("Fretless", False)
         with open(path) as f:

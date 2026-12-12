@@ -244,10 +244,19 @@ class SettingsStore:
             self.problem = "Couldn't read RSMods.ini: %s" % (e.strerror or e)
         self.last_modified = self._modified()
 
+    def _readable(self):
+        try:
+            with open(self.ini_path, "rb") as f:
+                f.read()
+            return True
+        except OSError:
+            return False
+
     def reload_if_changed(self):
-        """1 when the file was read again."""
+        """1 when the file was read again. One that couldn't be read is tried each time: putting its permissions
+        right leaves its modification time as it was."""
         date = self._modified()
-        if date == self.last_modified:
+        if date == self.last_modified and not (self.unreadable and self._readable()):
             return False
         self.reload()
         if date is not None:

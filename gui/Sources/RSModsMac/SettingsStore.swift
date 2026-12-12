@@ -266,7 +266,8 @@ final class SettingsStore: ObservableObject {
 
     func reloadIfChanged() {
         let date = modificationDate()
-        guard date != lastModified else { return }
+        // (one that couldn't be read is tried each time: putting its permissions right leaves its date as it was)
+        guard date != lastModified || (unreadable && (try? Data(contentsOf: iniURL)) != nil) else { return }
         reload()
         if date != nil { status = "RSMods.ini changed outside the app; reloaded" }
     }
