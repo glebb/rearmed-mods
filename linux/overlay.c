@@ -4,7 +4,8 @@
 // with the same padding, premultiplied, rows from the top. The font is the system's answer for "Helvetica Bold"
 // (fontconfig: Nimbus Sans or Liberation Sans on most systems), and for a character it lacks (the flat sign of
 // Nashville Numbers) a bold font that has it; a scalable font only, as a bitmap font has its own few sizes, and
-// glyphs one bit deep, which this does not draw. FreeType draws the glyphs.
+// glyphs one bit deep, which this does not draw. FreeType draws the glyphs, from their outlines: the bitmaps some
+// scalable fonts carry for a few small sizes (CJK fonts' often) are one bit deep too, and would leave a gap.
 //
 // Both libraries are found when the first string is drawn, not when the library is loaded: on a system without them
 // the mods run and their text does not show, with one line in the log.
@@ -236,7 +237,7 @@ void *rsm_text_bitmap(const char *text, int px, uint32_t rgba, int *out_w, int *
     FT_UInt glyph;
     FT_Face face = face_for(ch, &glyph);
     if (!face) return NULL;
-    if (ft.Set_Pixel_Sizes(face, 0, (FT_UInt)px) || ft.Load_Glyph(face, glyph, FT_LOAD_DEFAULT | FT_LOAD_NO_HINTING)) continue;
+    if (ft.Set_Pixel_Sizes(face, 0, (FT_UInt)px) || ft.Load_Glyph(face, glyph, FT_LOAD_NO_BITMAP | FT_LOAD_NO_HINTING)) continue;
     FT_Vector kern = {0, 0};
     if (before == face && before_glyph && glyph && FT_HAS_KERNING(face)) ft.Get_Kerning(face, before_glyph, glyph, FT_KERNING_UNFITTED, &kern);
     pen += (float)kern.x / 64.f;
@@ -259,7 +260,7 @@ void *rsm_text_bitmap(const char *text, int px, uint32_t rgba, int *out_w, int *
   float baseline = (float)pad + ascent;
   for (int i = 0; i < n; i++) {
     FT_Face face = g[i].face;
-    if (ft.Set_Pixel_Sizes(face, 0, (FT_UInt)px) || ft.Load_Glyph(face, g[i].glyph, FT_LOAD_RENDER | FT_LOAD_NO_HINTING)) continue;
+    if (ft.Set_Pixel_Sizes(face, 0, (FT_UInt)px) || ft.Load_Glyph(face, g[i].glyph, FT_LOAD_RENDER | FT_LOAD_NO_BITMAP | FT_LOAD_NO_HINTING)) continue;
     const FT_Bitmap *b = &face->glyph->bitmap;
     if (b->pixel_mode != FT_PIXEL_MODE_GRAY) continue;
     int x0 = (int)lroundf((float)pad + g[i].x) + face->glyph->bitmap_left, y0 = (int)lroundf(baseline) - face->glyph->bitmap_top;
