@@ -113,6 +113,13 @@ int main(void) {
   at = (uintptr_t)m;
   CHECK(!mach_vm_region(mach_task_self(), &at, &size, VM_REGION_BASIC_INFO_64, (vm_region_info_t)&info, &count, &object) &&
         at == (uintptr_t)m && (info.protection & VM_PROT_WRITE));
+  // as Mach: every page a range touches, from an address inside the first; no bytes, nothing; past the end, refused
+  CHECK(!mach_vm_protect(mach_task_self(), (uintptr_t)m + 2 * page + 16, 8, FALSE, VM_PROT_READ | VM_PROT_WRITE));
+  CHECK(!mach_vm_protect(mach_task_self(), (uintptr_t)m + 2 * page + 16, 0, FALSE, VM_PROT_READ));
+  at = (uintptr_t)m + 2 * page;
+  CHECK(!mach_vm_region(mach_task_self(), &at, &size, VM_REGION_BASIC_INFO_64, (vm_region_info_t)&info, &count, &object) &&
+        at == (uintptr_t)m + 2 * page && (info.protection & VM_PROT_WRITE));
+  CHECK(mach_vm_protect(mach_task_self(), ~0ull - 10, 100, FALSE, VM_PROT_READ) == KERN_INVALID_ARGUMENT);
 
   // a file copied, and not over one that is there
   char from[] = "/tmp/rsm-compat-XXXXXX", to[64];

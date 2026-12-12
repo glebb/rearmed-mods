@@ -13,6 +13,7 @@ typedef int *vm_region_info_t;
 #define KERN_SUCCESS 0
 #define MACH_PORT_NULL 0
 #define KERN_INVALID_ADDRESS 1
+#define KERN_INVALID_ARGUMENT 4
 #ifndef TRUE
 #define TRUE 1
 #define FALSE 0

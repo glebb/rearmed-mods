@@ -322,9 +322,14 @@ kern_return_t mach_vm_region(vm_map_t task, mach_vm_address_t *address, mach_vm_
 }
 
 // The game's code is mapped to run here (on the Mac it is data the translated code reads), and a page of it made
-// writable for a constant must go on running: what the page may be run as is kept.
+// writable for a constant must go on running: what the page may be run as is kept. As Mach does, the call changes
+// every page the range touches, from an address anywhere in the first; no bytes change nothing, and a range that
+// runs past the end of memory is refused.
 kern_return_t mach_vm_protect(vm_map_t task, mach_vm_address_t address, mach_vm_size_t size, boolean_t set_maximum, vm_prot_t protection) {
   (void)set_maximum;
+  if (!size) return KERN_SUCCESS;
+  mach_vm_address_t mask = vm_page_size - 1, start = address & ~mask, end = (address + size + mask) & ~mask;
+  if (address + size < address || end <= start) return KERN_INVALID_ARGUMENT;
   mach_vm_address_t at = address;
   mach_vm_size_t len = 0;
   vm_region_basic_info_data_64_t now;
@@ -338,7 +343,7 @@ kern_return_t mach_vm_protect(vm_map_t task, mach_vm_address_t address, mach_vm_
   pthread_mutex_lock(&g_maps_lock);
   g_nmaps = 0;  // the list is no longer what is mapped
   pthread_mutex_unlock(&g_maps_lock);
-  return mprotect((void *)(uintptr_t)address, (size_t)size, prot) ? KERN_INVALID_ADDRESS : KERN_SUCCESS;
+  return mprotect((void *)(uintptr_t)start, (size_t)(end - start), prot) ? KERN_INVALID_ADDRESS : KERN_SUCCESS;
 }
 
 // ------------------------------------------------------------------------------------------------
