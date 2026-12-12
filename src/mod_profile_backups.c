@@ -5,7 +5,8 @@
 // backup goes into each tier that has none for its period yet, as hard links to the same files; a file that didn't
 // change since the last backup is a hard link to that one's copy. A copy is made in a ".partial_" folder and renamed when
 // it is whole, and thrown away if the folder changed meanwhile (the game saved). The same folders and names as RSMods,
-// so its app can restore them. RSMods' app adds a "Before GUI" tier when it opens; that one is the Mac app's.
+// so its app can restore them. RSMods' app adds a "Before GUI" tier when it opens; that one is the settings app's (the
+// Mac's, gui/; on Linux linux/gui/).
 //
 // It runs on a thread of its own, every 30 seconds: copying is file work the game's frame shouldn't wait for.
 #include <copyfile.h>
@@ -250,8 +251,13 @@ static void write_howto(const char *root, const char *save) {
           "rearmed-mods backs up your Rocksmith profiles here while the game runs (at most once every 10 minutes, only "
           "when they changed).\n"
           "Each folder keeps its newest backups: Every 10 Minutes 6, Hourly 6, Quarter Daily 4, Daily 30.\n"
+#ifdef __linux__
+          "Before GUI has the backups the Re-ARMed Mods app makes when it opens (NumberOfBackups in RSMods.ini sets how "
+          "many are kept).\n"
+#else
           "Before GUI has the backups Re-ARMed Mods.app makes when it opens (NumberOfBackups in RSMods.ini sets how many "
           "are kept).\n"
+#endif
           "Backup names are the time of the backup in UTC.\n"
           "Backups share unchanged files with each other, so don't edit files in here. Copy them out first.\n\n"
           "To restore one: quit the game, then copy every file from one of the backups into:\n%s\n",

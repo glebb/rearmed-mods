@@ -3,7 +3,8 @@
 // discord-ipc-9. A message is two little-endian 32-bit words, an opcode (0 handshake, 1 frame, 2 close, 3 ping,
 // 4 pong) and a length, then JSON. The handshake names a Discord application by its ID: the application's name is
 // what Discord shows after "Playing". SET_ACTIVITY then sets what is under it, for this process; the activity goes
-// when the connection closes. One thread at a time.
+// when the connection closes. One thread at a time. On Linux the socket is in the session's runtime folder instead, or,
+// for Discord as a Flatpak or a Snap, in a folder of its own in there.
 #ifndef DISCORD_IPC_H
 #define DISCORD_IPC_H
 
@@ -23,7 +24,8 @@ size_t discord_activity_json(char *out, size_t n, const discord_activity *a, int
 size_t discord_frame(uint8_t *out, size_t n, uint32_t op, const char *json);
 
 // Connects to the running Discord and shakes hands as the application: a socket, or -1 (no Discord running, or it
-// refused). `dir`: the folder with the socket, NULL = the user's temporary folder.
+// refused). `dir`: the folder with the socket, NULL = the user's temporary folder (on Linux: each folder Discord may
+// have put it in, see connect_linux).
 int discord_connect(const char *dir, const char *application_id);
 // Sends the activity: 1, or 0 when the connection is gone
 int discord_set_activity(int fd, const discord_activity *a, unsigned nonce);

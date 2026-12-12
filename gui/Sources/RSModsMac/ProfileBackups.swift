@@ -9,6 +9,11 @@ enum ProfileBackups {
     static let rootName = "Profile_AutoBackups"
     static let tierName = "Before GUI"
 
+    // The steam folder of the edition whose game folder this is
+    static func steamFolder(of gameFolder: URL) -> URL {
+        gameFolder.deletingLastPathComponent().appendingPathComponent("steam", isDirectory: true)
+    }
+
     // The save folders under an edition's steam folder, by account
     static func saveFolders(steamFolder: URL) -> [(account: String, folder: URL)] {
         let fm = FileManager.default
@@ -48,13 +53,13 @@ enum ProfileBackups {
             .map { tier.appendingPathComponent($0, isDirectory: true) }
     }
 
-    // Backs up every save folder of the edition whose game folder this is; the backups made
+    // Backs up every save folder of the edition whose game folder this is; the backups made. Why a save folder couldn't
+    // be backed up goes to `failed`
     @discardableResult
-    static func backUp(gameFolder: URL, keep: Int, now: Date = Date()) -> [URL] {
+    static func backUp(gameFolder: URL, keep: Int, now: Date = Date(), failed: (String) -> Void = { _ in }) -> [URL] {
         let fm = FileManager.default
-        let steam = gameFolder.deletingLastPathComponent().appendingPathComponent("steam", isDirectory: true)
         var made: [URL] = []
-        for (account, folder) in saveFolders(steamFolder: steam) {
+        for (account, folder) in saveFolders(steamFolder: steamFolder(of: gameFolder)) {
             let tier = gameFolder.appendingPathComponent("\(rootName)/\(account)/\(tierName)", isDirectory: true)
             let current = state(of: folder)
             if current.isEmpty { continue }
@@ -73,6 +78,7 @@ enum ProfileBackups {
                 made.append(target)
             } catch {
                 try? fm.removeItem(at: partial)
+                failed(error.localizedDescription)
                 continue
             }
             let all = backups(in: tier)

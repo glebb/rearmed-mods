@@ -13,8 +13,16 @@
 #define INI_PATH "RSMods.ini"
 
 static const char DEFAULT_INI[] =
+#ifdef __linux__
+    "; RSMods for RS Re-ARMed. The same settings as RSMods on Windows (only the mods listed here exist on Linux; those\n"
+    "; marked Not on Linux do nothing there).\n"
+#else
     "; RSMods for RS Re-ARMed. The same settings as RSMods on Windows (only the mods listed here exist on macOS).\n"
+#endif
     "; Changes are picked up while the game runs. Keys are letters, digits, F1-F20 or Windows VK_ names.\n"
+#ifdef __linux__
+    "; F11 and Alt+Enter are RS Re-ARMed's full-screen keys on Linux and never reach the game: no mod key can be F11.\n"
+#endif
     "\n"
     "[Toggle Switches]\n"
     "; Riff Repeater speeds above 100%: in a song, the speed key raises the speed by RRSpeedInterval percent,\n"
@@ -39,7 +47,11 @@ static const char DEFAULT_INI[] =
     "ProfileToLoad = \n"
     "; Look for new songs without a restart: off, manual (the key) or automatic (when files in dlc/ change)\n"
     "ForceReEnumeration = off\n"
+#ifdef __linux__
+    "; Save the score screens as PNGs in your Pictures folder, under RS Re-ARMed (8 s after they open)\n"
+#else
     "; Save the score screens as PNGs in ~/Pictures/RS Re-ARMed (8 s after they open)\n"
+#endif
     "ScreenShotScores = off\n"
     "; No popup when two Real Tone cables are connected\n"
     "BypassTwoRTCMessageBox = off\n"
@@ -74,6 +86,9 @@ static const char DEFAULT_INI[] =
     "UseCustomNSPTimer = off\n"
     "; Move the game's window, at startup, to the screen whose top left corner is SecondaryMonitorXPosition,\n"
     "; SecondaryMonitorYPosition (points, from the top left of the main screen, down)\n"
+#ifdef __linux__
+    "; On Linux: the desktop's own pixels, not from the main screen (the settings app's Screen list gives them)\n"
+#endif
     "SecondaryMonitor = off\n"
     "; Extended range colors in songs whose lowest string is tuned at or below ExtendedRangeModeAt semitones from E\n"
     "; (-5: B): CustomStringColors = 1 gives ZZ's colors, 2 your colorblind colors (string0_CB and so on).\n"
@@ -102,7 +117,11 @@ static const char DEFAULT_INI[] =
     "; [Default Tones] (from the next start)\n"
     "DefaultTones = off\n"
     "; Keep an input device at OverrideInputVolume percent (17 is the game's default). The device: part of its\n"
+#ifdef __linux__
+    "; name as RS Re-ARMed names it, after its sound card, e.g. Rocksmith; empty = the default input. Several devices:\n"
+#else
     "; name as macOS shows it (Audio MIDI Setup), e.g. Rocksmith; empty = the default input. Several devices:\n"
+#endif
     "; separated by ';', each optionally = its own percent: Rocksmith USB Guitar Adapter; Rocksmith Game (OBS) = 100\n"
     "OverrideInputVolumeEnabled = off\n"
     "OverrideInputVolumeDevice = \n"
@@ -112,13 +131,23 @@ static const char DEFAULT_INI[] =
     "CameraDirector = off\n"
     "; Your own plug-in in place of the game's tones: rs-tonehost plays the guitar and follows the game's tones, and\n"
     "; the game's guitar is silent while it runs. Without it the game keeps its tones.\n"
+#ifdef __linux__
+    "; Not on Linux: its helper is a Mac program.\n"
+#endif
     "ToneHost = off\n"
     "; Take the guitar or the bass out of the song you play (the bass with a bass tone, the guitar with any other), at\n"
     "; SongStemsGuitarLevel and SongStemsBassLevel (0 the song without it, 100 the song as it is), the song stems key's\n"
     "; line in the volume mod. rs-stems separates each song on the Neural Engine and keeps SongStemsCacheMB of them.\n"
+#ifdef __linux__
+    "; Not on Linux: its helper is a Mac program.\n"
+#endif
     "SongStems = off\n"
     "; The guitar PitchShifterSemitones lower (or higher) before the game hears it: -1 plays a song in E flat on a\n"
+#ifdef __linux__
+    "; guitar in E, without retuning. Notes, tuner and tones follow. The pitch shifter down and\n"
+#else
     "; guitar in E, without retuning. Notes, tuner and tones follow, and Tone Host's sound. The pitch shifter down and\n"
+#endif
     "; up keys change it by a semitone. For a song off concert pitch, PitchShifterA4 is the A the guitar sounds at in\n"
     "; place of 440 Hz (428 for E Standard A428; 415 to 466): Control + the keys move it a hertz, and a key without\n"
     "; Control goes back to the nearest semitone. In Learn & Play it needs the RS Re-ARMed after 1.17.1.\n"
@@ -128,7 +157,11 @@ static const char DEFAULT_INI[] =
     "; still needs its strings retuned. The keys change the shift for the song in play.\n"
     "PitchShifterAuto = off\n"
     "; Discord shows that you play RS Re-ARMed, and the song, its artist and the game mode while you play one. Needs\n"
+#ifdef __linux__
+    "; the Discord app running on this computer, with its activity sharing on.\n"
+#else
     "; the Discord app running on this Mac, with its activity sharing on.\n"
+#endif
     "DiscordRichPresence = off\n"
     "; For a screen in the sun: the sunlight key goes through off, bright and daylight (a white highway with dark\n"
     "; notes, in songs), kept in SunlightMode (0, 1 or 2). In a song the venue goes too.\n"

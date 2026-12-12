@@ -500,29 +500,41 @@ private struct SongStemsSettings: View {
 
 private struct SecondaryMonitorSettings: View {
     @EnvironmentObject var store: SettingsStore
+    @State private var otherPosition = false
 
     var body: some View {
-        HStack {
-            Menu("Choose Screen") {
-                ForEach(Array(NSScreen.screens.enumerated()), id: \.offset) { _, screen in
-                    Button(screen.localizedName) {
-                        let corner = Screens.topLeft(of: screen)
-                        store.set(Section.settings, "SecondaryMonitorXPosition", String(corner.x))
-                        store.set(Section.settings, "SecondaryMonitorYPosition", String(corner.y))
-                    }
-                }
+        let screens = NSScreen.screens
+        let corner = (x: Int(exactly: store.number("SecondaryMonitorXPosition").wrappedValue.rounded(.towardZero)) ?? 0,
+                      y: Int(exactly: store.number("SecondaryMonitorYPosition").wrappedValue.rounded(.towardZero)) ?? 0)
+        let at = screens.firstIndex { Screens.topLeft(of: $0) == corner }
+        let other = otherPosition || at == nil
+        Picker("Screen", selection: Binding<Int>(get: { other ? -1 : (at ?? -1) }, set: { pick in
+            otherPosition = pick < 0
+            guard pick >= 0, pick < screens.count else { return }
+            let chosen = Screens.topLeft(of: screens[pick])
+            store.set(Section.settings, "SecondaryMonitorXPosition", String(chosen.x))
+            store.set(Section.settings, "SecondaryMonitorYPosition", String(chosen.y))
+        })) {
+            ForEach(screens.indices, id: \.self) { i in
+                Text(screens[i].localizedName).tag(i)
             }
-            .fixedSize()
-            Spacer()
+            Text("Other position").tag(-1)
         }
-        NumberField(label: "Left", value: store.number("SecondaryMonitorXPosition"), range: -20000...20000,
-                    unit: "points")
-        NumberField(label: "Top", value: store.number("SecondaryMonitorYPosition"), range: -20000...20000,
-                    unit: "points")
-        Text("The screen's top left corner, from the top left of the main screen. The game's window moves there when the game starts; best with the game in a window, at that screen's size.")
+        if other {
+            NumberField(label: "Left", value: store.number("SecondaryMonitorXPosition"), range: -20000...20000,
+                        unit: "points")
+            NumberField(label: "Top", value: store.number("SecondaryMonitorYPosition"), range: -20000...20000,
+                        unit: "points")
+            Text("The window's top left corner, in points from the top left of the main screen.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        Text("The game moves to the chosen screen when it starts. Works best in a window at that screen's size.")
             .font(.caption)
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
+            .onAppear { otherPosition = otherPosition || at == nil }  // (typed numbers stay, as they are typed)
     }
 }
 
