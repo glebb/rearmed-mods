@@ -45,7 +45,10 @@ jobs:
           set -eu
           [ "$REF" = refs/heads/main ] || { echo "::error::releases are made from main, not $REF"; exit 1; }
           # the one who started the run, and the one who re-ran it if that is someone else
+          # an admin or one of the releasers named here:
+          releasers="glebb manbearpig3130"
           for user in "$ACTOR" "$TRIGGERING_ACTOR"; do
+            case " $releasers " in *" $user "*) continue ;; esac
             role=$(gh api "repos/$REPO/collaborators/$user/permission" --jq .permission)
             [ "$role" = admin ] || { echo "::error::$user is not an admin of $REPO ($role)"; exit 1; }
           done
