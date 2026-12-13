@@ -4,8 +4,8 @@ RS Re-ARMed's Linux build (x86-64) runs the Mac game and loads the same mods lib
 sources as `rearmed-mods.so`. This folder has what the library takes from macOS and Linux has under another name
 or not at all, and the build.
 
-It needs RS Re-ARMed's Linux edition, from its first release (the one after 1.22.0), which has the mods folder,
-edit groups, mid points and the overlay and render APIs; until that is out, a build of its Linux branch.
+It needs RS Re-ARMed's Linux edition, 1.23.0 or later (its first release), which has the mods folder, edit groups,
+mid points and the overlay and render APIs.
 
 ## Build and install
 

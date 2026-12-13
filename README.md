@@ -56,7 +56,7 @@ not made or endorsed by the RSMods team, and not affiliated with Ubisoft. Rocksm
   (RS Re-ARMed's file providers, 1.14.0) is found from that version on; before it, only archives that are files.
 - macOS 13 or later for the app.
 - To build from source: the Xcode command line tools (`xcode-select --install`), with Swift 5.9 or later.
-- On Linux: an x86-64 PC with RS Re-ARMed's Linux edition, from its first release, the one after 1.22.0. It has
+- On Linux: an x86-64 PC with RS Re-ARMed's Linux edition, 1.23.0 or later (its first release). It has
   everything the mods above need from RS Re-ARMed, the note and highway colors and Sunlight on its OpenGL renderer.
   Every mod is there but Tone Host and Song Stems, whose helpers are Mac programs; the settings app shows the two as
   not on Linux. The AppImage runs on a system with glibc 2.35 (Ubuntu 22.04) or newer, and needs Python 3 with GTK 3,
