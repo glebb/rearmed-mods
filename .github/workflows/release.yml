@@ -1,5 +1,6 @@
-# Builds "Re-ARMed Mods.app" from main and makes the release of the version in VERSION: the tests, gui/build-app.sh --zip,
-# the annotated tag vX.Y.Z and a GitHub release with the zip as its one asset.
+# Builds Re-ARMed Mods from main and makes the release of the version in VERSION: the tests and gui/build-app.sh --zip
+# on macOS, the tests and linux/container-build.sh (the AppImage) on Linux, side by side, then the annotated tag vX.Y.Z
+# and a GitHub release with the zip and the AppImage as its assets.
 # It is started by hand (Actions > Release > Run workflow), and only by an admin of the repository: the first job stops
 # the run for anyone else, whoever has write access.
 name: Release
@@ -8,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "build: only the zip, as an artifact of the run. draft: a draft release to check and publish. publish: the release, at once"
+        description: "build: only the zip and the AppImage, as artifacts of the run. draft: a draft release to check and publish. publish: the release, at once"
         type: choice
         options: [build, draft, publish]
         default: draft
@@ -22,7 +23,8 @@ concurrency:
 
 env:
   # Song Stems' model isn't in the repository. It is the asset of the release "stems-model", compiled (an .mlmodelc,
-  # zipped). For a new model: replace the asset there, and put its checksum here.
+  # zipped). For a new model: replace the asset there, and put its checksum here. (The Mac's: Song Stems isn't on Linux
+  # yet.)
   STEMS_MODEL_TAG: stems-model
   STEMS_MODEL_ZIP: htdemucs_6s.mlmodelc.zip
   STEMS_MODEL_SHA256: b24cd1d7ffc5173fecdbfc1af89a992e24842e59eacb69e329992c36edfde133
@@ -48,18 +50,19 @@ jobs:
             [ "$role" = admin ] || { echo "::error::$user is not an admin of $REPO ($role)"; exit 1; }
           done
 
-  release:
-    name: Build and release
+  mac:
+    name: Mac app
     needs: admin
     # The image with Xcode 27 (macOS 27), and of its Xcodes the one the releases were built with by hand
     runs-on: xcode-27
-    permissions:
-      contents: write
     env:
       GH_TOKEN: ${{ github.token }}
       REPO: ${{ github.repository }}
       MODE: ${{ inputs.mode }}
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -83,6 +86,7 @@ jobs:
           echo "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "::error::VERSION is '$version'"; exit 1; }
           tag="v$version"
           if [ "$MODE" != build ]; then
+            # (a published one: a draft is seen only by a token that can write, and the release job checks again)
             if gh release view "$tag" -R "$REPO" >/dev/null 2>&1; then
               echo "::error::there is a release $tag already: VERSION needs a new number"; exit 1
             fi
@@ -129,13 +133,79 @@ jobs:
           path: gui/build/Re-ARMed-Mods-${{ steps.version.outputs.version }}.zip
           if-no-files-found: error
 
-      - name: Tag and release
-        if: inputs.mode != 'build'
+  linux:
+    name: Linux AppImage
+    needs: admin
+    runs-on: ubuntu-24.04
+    env:
+      # the runner's Docker, for linux/container-build.sh's container of Ubuntu 22.04 (linux/Containerfile)
+      CONTAINER_ENGINE: docker
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version
+        id: version
+        run: echo "version=$(cat VERSION)" >> "$GITHUB_OUTPUT"
+
+      - name: Tests and build
+        run: linux/container-build.sh --test
+
+      - name: Check
         env:
           VERSION: ${{ steps.version.outputs.version }}
-          TAG: ${{ steps.version.outputs.tag }}
         run: |
           set -eu
+          lib=build/linux/AppDir/usr/share/rearmed-mods/linux/gui/rearmed-mods.so
+          [ -f "$lib" ] || { echo "::error::the AppImage has no rearmed-mods.so"; exit 1; }
+          # it asks for no newer C library than Ubuntu 22.04's, the oldest system the edition is for
+          need=$(objdump -T "$lib" | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1)
+          echo "rearmed-mods.so asks for $need"
+          [ "$(printf '%s\n' "$need" GLIBC_2.35 | sort -V | tail -1)" = GLIBC_2.35 ] || { echo "::error::rearmed-mods.so asks for $need"; exit 1; }
+          sha256sum "build/linux/Re-ARMed_Mods-$VERSION-x86_64.AppImage"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Re-ARMed-Mods-${{ steps.version.outputs.version }}-linux
+          path: build/linux/Re-ARMed_Mods-${{ steps.version.outputs.version }}-x86_64.AppImage
+          if-no-files-found: error
+
+  release:
+    name: Tag and release
+    needs: [mac, linux]
+    if: inputs.mode != 'build'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      MODE: ${{ inputs.mode }}
+      VERSION: ${{ needs.mac.outputs.version }}
+      TAG: ${{ needs.mac.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # the two builds' files, side by side in assets/
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: Re-ARMed-Mods-${{ needs.mac.outputs.version }}*
+          path: assets
+          merge-multiple: true
+
+      - name: Tag and release
+        run: |
+          set -eu
+          zip="assets/Re-ARMed-Mods-$VERSION.zip"
+          appimage="assets/Re-ARMed_Mods-$VERSION-x86_64.AppImage"
+          for f in "$zip" "$appimage"; do
+            [ -f "$f" ] || { echo "::error::no $f from the builds"; exit 1; }
+          done
+          # a draft too, which this job's token sees and the Mac job's doesn't
+          if gh release view "$TAG" -R "$REPO" >/dev/null 2>&1; then
+            echo "::error::there is a release $TAG already: VERSION needs a new number"; exit 1
+          fi
           if ! git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -152,5 +222,4 @@ jobs:
             set -- --generate-notes ${last:+--notes-start-tag "$last"}
           fi
           [ "$MODE" = draft ] && set -- "$@" --draft
-          gh release create "$TAG" -R "$REPO" --verify-tag --title "rearmed-mods $VERSION" "$@" \
-            "gui/build/Re-ARMed-Mods-$VERSION.zip"
+          gh release create "$TAG" -R "$REPO" --verify-tag --title "rearmed-mods $VERSION" "$@" "$zip" "$appimage"

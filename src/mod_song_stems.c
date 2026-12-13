@@ -12,6 +12,9 @@
 // block of the song whose stretch of the file is ready is mixed there, before the game's speed change and mixer, so
 // Riff Repeater, rewinds and the volume sliders work on the result. Until then, and with the mod off, the song is as it
 // is. Needs RS Re-ARMed with ak_src_submit (1.12.0 and later); without it the mod stays off.
+//
+// On Linux the mod stays off: rs-stems is a Mac program (Core ML, the Neural Engine). It hooks nothing, makes no folder,
+// reads no archive and adds no line to the volume mixer, and a switch left on (RSMods.ini from a Mac) says so once.
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -216,7 +219,9 @@ static void heartbeat(void) {
       start_helper();
       return;
     }
+#ifdef F_SETNOSIGPIPE  // (macOS's; the helper is a Mac program)
     fcntl(g_fd, F_SETNOSIGPIPE, 1);  // a helper that ends doesn't take the game with it
+#endif
     g_starts = 0;
     g_budget_sent = -1;
     pthread_mutex_lock(&g_cmd_lock);
@@ -511,6 +516,14 @@ static int picked_song_menu(const char *m) {
 static void tick(void) {
   int on = g_names_ok && rsm_on("SongStems");
   if (!on) {
+#ifndef __APPLE__
+    static int said;
+    if (!said && rsm_on("SongStems")) {
+      said = 1;
+      fprintf(stderr, "[rsmods] song stems: its helper is a Mac program: on Linux the mod stays off, and the songs play "
+                      "as they are\n");
+    }
+#endif
     if (g_was_on) {
       retire(atomic_exchange(&g_map, NULL));
       g_asked[0] = 0;
@@ -561,6 +574,7 @@ static int post_event(const char *name) {
 }
 
 __attribute__((constructor)) static void init(void) {
+#ifdef __APPLE__  // (on Linux g_names_ok stays 0: the mod stays off, see the top)
   g_off_pbi = RC_OFF(ak_src_pbi);
   g_off_info = RC_OFF(ak_pbi_src_info);
   g_off_id = RC_OFF(ak_src_info_file_id);
@@ -568,6 +582,7 @@ __attribute__((constructor)) static void init(void) {
   if (g_off_pbi == RC_NO_OFF || g_off_info == RC_NO_OFF || g_off_id == RC_NO_OFF || g_off_pos == RC_NO_OFF) return;
   if (rsm_hook("ak_src_submit", before_submit, NULL)) return;
   g_names_ok = 1;
+#endif
 }
 
 const rsm_mod rsm_mod_song_stems = {"song stems", tick, NULL, NULL, post_event};

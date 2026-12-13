@@ -3,7 +3,9 @@
 // with the Windows audio API. Here with Core Audio: OverrideInputVolumeDevice is matched against the device
 // names (either may contain the other, ignoring case: Windows calls the cable "Microphone (Rocksmith USB Guitar
 // Adapter)"); empty means the default input device. Beyond RSMods: several devices, separated by ';', each
-// optionally with its own percent: "Rocksmith USB Guitar Adapter; Rocksmith Game (OBS) = 100".
+// optionally with its own percent: "Rocksmith USB Guitar Adapter; Rocksmith Game (OBS) = 100". On Linux the same
+// calls go to RS Re-ARMed's own Core Audio layer (linux/compat/CoreAudio/CoreAudio.h), with the game's names for the
+// devices ("Rocksmith USB Guitar Adapter", "Blender channel 1").
 #include <CoreAudio/CoreAudio.h>
 #include <ctype.h>
 #include <stdlib.h>

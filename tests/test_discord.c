@@ -1,6 +1,6 @@
 // Discord Rich Presence without Discord (src/discord_ipc.c): the activity's JSON, a message's bytes, and a
 // conversation with a socket that answers as Discord's desktop app does: the handshake, an activity, a ping, an
-// error, and the end.
+// error, and the end; on Linux, the folders its socket is looked for in.
 #include <pthread.h>
 #include <stdlib.h>
 #include <string.h>
@@ -63,6 +63,40 @@ static void *discord(void *arg) {
 static void wait_for(int n) {
   for (int i = 0; i < 400 && g_ngot < n; i++) usleep(5000);
 }
+
+#ifndef __APPLE__
+// Linux: a Discord at <dir>/<sub>/discord-ipc-<i>, and whether discord_connect finds it with no folder given
+static int found_at(const char *dir, const char *sub, int i) {
+  char folder[160];
+  snprintf(folder, sizeof folder, "%s/%s", dir, sub);
+  for (char *s = folder + strlen(dir) + 1;; s++)
+    if (*s == '/' || !*s) {
+      char c = *s;
+      *s = 0;
+      mkdir(folder, 0700);
+      *s = c;
+      if (!c) break;
+    }
+  struct sockaddr_un addr = {.sun_family = AF_UNIX};
+  snprintf(addr.sun_path, sizeof addr.sun_path, "%s/discord-ipc-%d", folder, i);
+  g_listen = socket(AF_UNIX, SOCK_STREAM, 0);
+  CHECK(!bind(g_listen, (struct sockaddr *)&addr, sizeof addr) && !listen(g_listen, 2));
+  g_ngot = 0;
+  pthread_t t;
+  pthread_create(&t, NULL, discord, NULL);
+  int fd = discord_connect(NULL, "42");
+  if (fd < 0) {  // not found: the Discord here is still waiting for a connection
+    int c = socket(AF_UNIX, SOCK_STREAM, 0);
+    connect(c, (struct sockaddr *)&addr, sizeof addr);
+    close(c);
+  }
+  discord_close(fd);
+  pthread_join(t, NULL);
+  close(g_listen);
+  unlink(addr.sun_path);
+  return fd >= 0;
+}
+#endif
 
 int main(void) {
   // --- the activity ---
@@ -142,6 +176,36 @@ int main(void) {
   CHECK(discord_connect(dir, "42") == -1);
   pthread_join(t, NULL);
   close(g_listen);
+
+#ifndef __APPLE__
+  // --- Linux: where Discord's socket is found with no folder given ---
+  g_refuse = 0;
+  setenv("XDG_RUNTIME_DIR", dir, 1);
+  CHECK(found_at(dir, "", 0));                            // the desktop app's
+  CHECK(found_at(dir, "app/com.discordapp.Discord", 1));  // the Flatpak's
+  CHECK(found_at(dir, "snap.discord", 2));                // the Snap's
+  CHECK(!found_at(dir, "app/elsewhere", 0));
+  // the runtime folder is the one there is: one elsewhere isn't looked in
+  char other[] = "/tmp/rsmods-discord-XXXXXX";
+  CHECK(mkdtemp(other) != NULL);
+  setenv("TMPDIR", dir, 1);
+  setenv("XDG_RUNTIME_DIR", other, 1);
+  CHECK(!found_at(dir, "", 4));
+  // without one, the temporary folder: TMPDIR, TMP, TEMP, as Discord's own library has it
+  unsetenv("XDG_RUNTIME_DIR");
+  CHECK(found_at(dir, "", 5) && found_at(dir, "snap.discord", 6));
+  unsetenv("TMPDIR");
+  setenv("TMP", dir, 1);
+  CHECK(found_at(dir, "app/com.discordapp.Discord", 7));
+  unsetenv("TMP");
+  setenv("TEMP", dir, 1);
+  CHECK(found_at(dir, "", 8));
+  setenv("XDG_RUNTIME_DIR", "", 1);  // empty is none
+  CHECK(found_at(dir, "", 9));
+  unsetenv("TEMP");
+  unsetenv("XDG_RUNTIME_DIR");
+  rmdir(other);
+#endif
 
   char cmd[200];
   snprintf(cmd, sizeof cmd, "rm -rf '%s'", dir);

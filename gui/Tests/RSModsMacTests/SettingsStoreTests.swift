@@ -73,6 +73,23 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertTrue(saved.contains("SunlightMode = 2"), saved)
     }
 
+    func testAFileThatCantBeReadIsNotSavedOverAndIsReadOnceItCan() throws {
+        try XCTSkipIf(geteuid() == 0, "root reads it all the same")
+        let text = "[Toggle Switches]\nFretless = on\n"
+        let s = try store(text)
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: ini.path)
+        s.reload()
+        XCTAssertTrue(s.problem?.hasPrefix("Couldn't read RSMods.ini: ") == true, s.problem ?? "nil")
+        s.toggle(mod("Fretless")).wrappedValue = false
+        XCTAssertEqual(s.status, "Not saved: RSMods.ini couldn't be read.")
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: ini.path)
+        XCTAssertEqual(try String(contentsOf: ini, encoding: .utf8), text)
+        s.reloadIfChanged()  // read again once it can be (chmod leaves its date as it was)
+        XCTAssertNil(s.problem)
+        s.toggle(mod("Fretless")).wrappedValue = false
+        XCTAssertEqual(try String(contentsOf: ini, encoding: .utf8), "[Toggle Switches]\nFretless = off\n")
+    }
+
     func testAKeyOfAModThatIsOffIsNoConflict() throws {
         let both = "[Toggle Switches]\nCameraDirector = on\nRainbowNotes = on\n[Keybinds]\nCameraSideKey = N\nRainbowNotesKey = N\n"
         XCTAssertTrue(try store(both).duplicateKeys.contains("Keybinds/CameraSideKey"))

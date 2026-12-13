@@ -7,12 +7,13 @@ known addresses and hooks Direct3D 9. None of that carries over to macOS:
 
 - The Mac game is a different program: a 64-bit x86 Mac build of Rocksmith 2014, with its own code and addresses,
   OpenGL instead of Direct3D, and Cocoa instead of Win32.
-- RS Re-ARMed doesn't run that x86 code. It **statically recompiles** it, once, at build time: every function is
-  translated to C and compiled for arm64. At run time there is no original machine code to patch, and the
+- On the Mac, RS Re-ARMed doesn't run that x86 code. It **statically recompiles** it, once, at build time: every
+  function is translated to C and compiled for arm64. At run time there is no original machine code to patch, and the
   translated functions call each other directly.
 
-Instead, RS Re-ARMed gives mods these ways in, the same in both its apps (the Mac game, and Learn & Play, the
-32-bit Windows game translated the same way):
+Instead, RS Re-ARMed gives mods these ways in, the same in both its Mac apps (the Mac game, and Learn & Play, the
+32-bit Windows game translated the same way), and in its Linux edition with the differences
+[below](#rs-re-armed-on-linux):
 
 - **A mods folder.** At startup it loads every `.dylib` in `~/Library/Application Support/RS Re-ARMed/mods/`, or
   `RS Re-ARMed/learn-play/mods/` for Learn & Play (`RS_LOAD_MODS=0` skips them; `RS_MODS_PATH` loads another folder or
@@ -32,7 +33,7 @@ Instead, RS Re-ARMed gives mods these ways in, the same in both its apps (the Ma
 
 - **A render API** (from 1.9.0). libRSOpenGL exports `shims/include/rs_render.h`: a mod makes a rule for a game
   texture by its size and the hash of what the game uploads, and gives pixels to draw in its place, or hides the draws that use it. The game's texture is
-  left alone. It is on Metal alone, and needs no hook point.
+  left alone. It is on Metal and on the Linux edition's OpenGL (not on a Mac's OpenGL), and needs no hook point.
 
 Consequences for the mods:
 
@@ -45,6 +46,29 @@ Consequences for the mods:
   A name a game hasn't is logged, and the mod that needs it stays off.
 - RS Re-ARMed is a separate project (MIT licensed); the Mac mods depend on its version, just as the Windows DLL depends on
   the Windows game build.
+
+## RS Re-ARMed on Linux
+
+RS Re-ARMed's Linux edition runs the Mac game on an x86-64 PC. It translates nothing: the game's own x86-64 code runs
+as it is, at its own addresses, under a program that loads it and answers its calls to macOS. That program has the
+Mac app's runtime and mod loader, so a mod finds the same ways in, by the Mac game's names:
+
+- **A mods folder**: every `.so` in `~/.local/share/rs-rearmed/mods/` (`RS_LOAD_MODS=0` and `RS_MODS_PATH` as on the
+  Mac). The game folder, with `RSMods.ini`, is `~/.local/share/rs-rearmed/game/`.
+- **Hook points, mid points and edits**, the Mac game's, which the program writes into the loaded code. A new one is a
+  new RS Re-ARMed release there too, with nothing rebuilt on the player's PC.
+- **The runtime, exported**, as on the Mac, with the Mac game's tables (`rc_target()` is `mac-x64`). `rc_slide` is 0:
+  the image is at its own addresses.
+- **The overlay API and the render API**, on its OpenGL; the render API with the Mac's textures' hashes.
+- **Two exports of its own** where the Mac library uses macOS: `rs_picture_grade` grades the shown frame through a
+  color cube, where the Mac's Sunlight puts a Core Image filter on the window, and `rs_window_screen` starts the game's
+  window on a screen, where the Mac's Start On Secondary Monitor moves its `NSWindow`.
+- **Names the library finds in the program** where the Mac's call macOS: the Darwin layer's Core Audio calls
+  (`dw_AudioObject…`, `dw_CFStringGetCString`, `dw_CFRelease`) for Override Input Volume, and SDL 3's
+  `SDL_GetModState` for the Control and Shift keys.
+
+The library is built for it from the same sources, as `rearmed-mods.so`, with what it takes from macOS in `linux/`
+([`linux/README.md`](../linux/README.md)).
 
 ## The library
 
@@ -71,7 +95,9 @@ features for the Mac build, keeping RSMods' settings, names and behaviour:
 - **Text on screen** (song speed, loop, song timer, volume) is rendered with Core Text and drawn after the game's
   frame through the overlay API, which also reads the frame for score screenshots.
 - **macOS APIs** where RSMods uses Windows ones: Core Audio for the input volume, ImageIO for screenshots, AppKit for
-  the window's screen.
+  the window's screen. On Linux, `linux/` has them in Linux's terms: FreeType and zlib for the text and the
+  screenshots, RS Re-ARMed's own Core Audio layer, SDL's modifier keys, and the program's two exports
+  ([above](#rs-re-armed-on-linux)).
 - **The game's files where RSMods reads its memory.** Extended Range needs the arrangement's tuning, which RSMods reads
   from the game's tuner; the Mac build has no name for that, but each arrangement's manifest in the song's archive has
   it. The library reads the archives' encrypted tables of contents (PSARC, AES-CFB) with the game's own key, found by
@@ -139,7 +165,8 @@ Each mod's source names the game functions and data it uses; their addresses are
   library keeps those, so a Windows player finds the same mods.
 - **Hook points built into RS Re-ARMed, not patching at run time.** Translated functions call each other directly,
   so a function can only be intercepted reliably where the build provides for it. Patching the compiled arm64 code
-  at run time would miss inlined calls and break on every rebuild.
+  at run time would miss inlined calls and break on every rebuild. (On Linux, RS Re-ARMed writes them into the
+  loaded code; the library still patches nothing.)
 - **The same `RSMods.ini`.** One settings file, and settings that move between platforms.
 - **The game's scene and render steps, not draw calls.** The Windows mods recognise Direct3D draws by their
   geometry and textures. On macOS, hiding Gamebryo objects and switching render steps off by name is simpler and

@@ -107,9 +107,16 @@ size_t discord_frame(uint8_t *out, size_t n, uint32_t op, const char *json) {
 // ------------------------------------------------------------------------------------------------
 // The connection
 // ------------------------------------------------------------------------------------------------
+// A Discord that has quit is an error, not a signal. Linux, which has no SO_NOSIGPIPE, says so with each send
+// (MSG_NOSIGNAL); macOS has both, and says it of the socket (SO_NOSIGPIPE, in connect_at), as it always has.
+#ifdef __linux__
+#define SEND_FLAGS MSG_NOSIGNAL
+#else
+#define SEND_FLAGS 0
+#endif
 static int send_all(int fd, const uint8_t *p, size_t n) {
   while (n) {
-    ssize_t w = send(fd, p, n, 0);
+    ssize_t w = send(fd, p, n, SEND_FLAGS);
     if (w < 0 && errno == EINTR) continue;
     if (w <= 0) return 0;
     p += w, n -= (size_t)w;
@@ -166,8 +173,10 @@ static int connect_at(const char *dir, int i) {
     return -1;
   int fd = socket(AF_UNIX, SOCK_STREAM, 0);
   if (fd < 0) return -1;
+#ifdef SO_NOSIGPIPE
   int one = 1;
   setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof one);  // a Discord that has quit is an error, not a signal
+#endif
   fcntl(fd, F_SETFD, FD_CLOEXEC);
   if (connect(fd, (struct sockaddr *)&addr, sizeof addr)) {
     close(fd);
@@ -176,7 +185,34 @@ static int connect_at(const char *dir, int i) {
   return fd;
 }
 
+#ifndef __APPLE__
+// Linux: Discord's sockets are in the session's runtime folder, or without one in the temporary folder, as Discord's
+// own library looks for them (TMPDIR, TMP, TEMP, /tmp); its Flatpak's and its Snap's in their folders in there. Each
+// of those folders in turn, as `dir`.
+static int connect_linux(const char *application_id) {
+  static const char *const vars[] = {"XDG_RUNTIME_DIR", "TMPDIR", "TMP", "TEMP"};
+  static const char *const apps[] = {"", "app/com.discordapp.Discord", "snap.discord"};
+  const char *base = "/tmp";
+  for (size_t i = 0; i < sizeof vars / sizeof *vars; i++) {
+    const char *env = getenv(vars[i]);
+    if (env && *env) {
+      base = env;
+      break;
+    }
+  }
+  size_t l = strlen(base);
+  for (size_t i = 0; i < sizeof apps / sizeof *apps; i++) {
+    char dir[1024];
+    snprintf(dir, sizeof dir, "%s%s%s", base, l && base[l - 1] == '/' ? "" : "/", apps[i]);
+    int fd = discord_connect(dir, application_id);
+    if (fd >= 0) return fd;
+  }
+  return -1;
+}
+#endif
+
 int discord_connect(const char *dir, const char *application_id) {
+#ifdef __APPLE__
   char tmp[1024];
   if (!dir) {
     // the user's temporary folder, whatever TMPDIR the game was started with
@@ -186,6 +222,9 @@ int discord_connect(const char *dir, const char *application_id) {
     }
     dir = tmp;
   }
+#else
+  if (!dir) return connect_linux(application_id);
+#endif
   for (const char *c = application_id; *c; c++)
     if (*c < '0' || *c > '9') return -1;
   if (!*application_id) return -1;

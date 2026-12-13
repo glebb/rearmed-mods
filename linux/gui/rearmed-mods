@@ -1,0 +1,82 @@
+#!/bin/sh
+# Re-ARMed Mods for Linux: the mods' installer and settings (app.py beside this). It needs Python 3 with GTK 3
+# (PyGObject), which a Linux desktop has; without them it says which packages to install.
+#   rearmed-mods                 the app
+#   rearmed-mods --menu          add it to the desktop's applications menu (--no-menu takes it out)
+#
+# From the AppImage (linux/appimage.sh; APPIMAGE names its file), the menu's entry starts a copy of it kept in the data
+# folder, so the download can be moved or deleted, and an AppImage opened later while the menu has the app becomes
+# that copy: the menu starts the newest one opened.
+here=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+data="${XDG_DATA_HOME:-$HOME/.local/share}"
+entry="$data/applications/rearmed-mods.desktop"
+kept="$data/rearmed-mods/Re-ARMed_Mods.AppImage"
+icon="$here/../../gui/icon/AppIcon.svg"
+named_icon="$data/icons/hicolor/scalable/apps/rearmed-mods.svg"
+
+# The AppImage this is, copied to $kept (unless it is that copy), with the icon where the desktop finds it by name.
+# 1 when this is no AppImage, 2 when a copy failed (a full disk: the copy kept before, if any, is left as it was; the
+# icon goes first, so that the AppImage is copied only once it is there).
+# (An AppImage passes APPIMAGE and APPDIR on to all it starts, a terminal too, so this is that AppImage only when it is
+# inside the APPDIR they name.)
+keep() {
+  [ -n "${APPIMAGE:-}" ] && [ -f "$APPIMAGE" ] && [ -d "${APPDIR:-}" ] || return 1
+  case "$here/" in "$(readlink -f "$APPDIR")"/*) ;; *) return 1 ;; esac
+  mkdir -p "$(dirname "$kept")" "$(dirname "$named_icon")" && cp "$icon" "$named_icon" || return 2
+  if [ "$(readlink -f "$APPIMAGE")" != "$(readlink -f "$kept" 2>/dev/null)" ]; then
+    { cp "$APPIMAGE" "$kept.new" && chmod 755 "$kept.new" && mv -f "$kept.new" "$kept"; } || { rm -f "$kept.new"; return 2; }
+  fi
+}
+
+case "${1:-}" in
+--menu)
+  keep; kept_status=$?
+  if [ $kept_status = 0 ]; then
+    exec_line="\"$kept\"" icon_line=rearmed-mods
+  elif [ $kept_status = 1 ]; then
+    exec_line="\"$here/rearmed-mods\"" icon_line=$icon
+  else  # (not an entry that starts it from $here: that is inside the AppImage, gone once it ends)
+    echo "rearmed-mods: couldn't copy the AppImage and its icon into $data; the menu is as it was" >&2
+    exit 1
+  fi
+  mkdir -p "$(dirname "$entry")"
+  cat > "$entry" <<END
+[Desktop Entry]
+Type=Application
+Name=Re-ARMed Mods
+Comment=The mods of RS Re-ARMed: install them, switch them on, set their keys
+Exec=$exec_line
+Icon=$icon_line
+Terminal=false
+Categories=Game;Settings;
+StartupWMClass=rearmed-mods
+END
+  echo "added: $entry"
+  exit 0 ;;
+--no-menu)
+  rm -f "$entry" && echo "removed: $entry"
+  if [ -f "$kept" ]; then rm -f "$kept" && echo "removed: $kept"; fi
+  if [ -f "$named_icon" ]; then rm -f "$named_icon" && echo "removed: $named_icon"; fi
+  rmdir "$(dirname "$kept")" 2>/dev/null  # (the kept copy's folder, when nothing else is in it)
+  exit 0 ;;
+esac
+
+# An AppImage opened while the menu starts a kept copy: the copy becomes this one
+if [ -f "$entry" ] && [ -f "$kept" ]; then keep; fi
+
+# What stops the app before its window opens: said on stderr and, with no terminal to show it, in a dialog
+fail() {  # STATUS MESSAGE
+  echo "rearmed-mods: $2" >&2
+  if [ ! -t 2 ]; then
+    if command -v zenity >/dev/null 2>&1; then zenity --error --title "Re-ARMed Mods" --width 480 --text "$2"
+    elif command -v kdialog >/dev/null 2>&1; then kdialog --title "Re-ARMed Mods" --error "$2"
+    fi
+  fi
+  exit "$1"
+}
+command -v python3 >/dev/null 2>&1 ||
+  fail 127 "Re-ARMed Mods needs Python 3, which is not on this system. Install it with your distribution's package manager, then start Re-ARMed Mods again."
+# (GTK 3 as app.py asks for it)
+python3 -c 'import gi; gi.require_version("Gtk", "3.0"); gi.require_version("Gdk", "3.0"); from gi.repository import Gdk, Gtk' 2>/dev/null ||
+  fail 1 "Re-ARMed Mods needs GTK 3 for Python, which is not on this system. Install python3-gi and gir1.2-gtk-3.0 on Debian and Ubuntu, python3-gobject and gtk3 on Fedora, or python-gobject and gtk3 on Arch, then start Re-ARMed Mods again."
+exec python3 "$here/app.py" "$@"
