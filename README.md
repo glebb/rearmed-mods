@@ -119,9 +119,11 @@ is the settings app ([`linux/README.md`](linux/README.md)).
 
 To uninstall, remove the mods in the app (or delete `rearmed-mods.dylib` from the mods folders), then delete the app
 and, if you like, `RSMods.ini` in the game folder. On Linux, remove the mods in the app (or delete `rearmed-mods.so`
-from `~/.local/share/rs-rearmed/mods/`); if you added the app to the menu, run the AppImage with `--no-menu`, which
-takes out the menu entry, the kept copy and its icon. Then delete the AppImage and, if you like, `RSMods.ini` in the
-game folder (`~/.local/share/rs-rearmed/game/`) and the app's preferences (`~/.config/rearmed-mods/`).
+from `~/.local/share/rs-rearmed/mods/`), then run the AppImage with `--no-menu`, even if
+you never added the app to the menu: every start writes a desktop entry that no menu shows, and an icon, for the
+window's icon on KDE Plasma. `--no-menu` takes these out, and the menu's entry and the kept copy. Then delete the
+AppImage and, if you like, `RSMods.ini` in the game folder (`~/.local/share/rs-rearmed/game/`) and the app's preferences
+(`~/.config/rearmed-mods/`).
 
 ## Settings
 

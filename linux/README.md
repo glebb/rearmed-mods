@@ -54,7 +54,9 @@ on an Apple Silicon Mac emulates it, more slowly), and `appimage.sh` refuses a l
 
 From the AppImage, `--menu` keeps a copy of it in `~/.local/share/rearmed-mods/` and the menu's entry starts that,
 so the download can go; an AppImage opened later while the menu has the app becomes that copy, so the menu starts
-the newest one opened. `--no-menu` takes out the entry, the kept copy and its icon.
+the newest one opened. `--no-menu` takes out the entry, the kept copy and its icon. Without `--menu`, each start writes
+an entry that no menu shows, `~/.local/share/applications/rearmed-mods.desktop`, and the icon, so that KDE Plasma gives
+the window the app's icon; `--no-menu` takes these out too, until the next start.
 
 `gui/catalog.py` is the Mac app's `Catalog.swift` as Python data, and `test_gui.py` holds every list in it to the
 Swift source, and which mods have settings, and the small print under them, to `ModSettings.swift`: a mod added to the
