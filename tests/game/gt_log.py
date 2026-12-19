@@ -251,21 +251,61 @@ def read_events(path, start_offset=0):
 PROFILE_KEY = "728B369E24ED0134768511021812AFC0A3C25D02065F166B4BCC58CD2644F29E"  # RSMods' PCSaveKey
 
 
-def local_profiles(path):
-    """-> the profiles of a LocalProfiles.json, in its order ({PlayerName, UniqueID, LastModified, ...} each).
-    Raises OSError or ValueError when it can't be read."""
+def save_text(path):
+    """-> the JSON text of a save in the game's format (LocalProfiles.json, a profile's <id>_PRFLDB). Raises OSError
+    or ValueError when it can't be read."""
     import subprocess
     import zlib
     with open(path, "rb") as f:
         raw = f.read()
+    if raw[:4] != b"EVAS":
+        raise ValueError("%s: not a save (no EVAS)" % path)
     dec = subprocess.run(["openssl", "enc", "-d", "-aes-256-ecb", "-nopad", "-K", PROFILE_KEY],
                          input=raw[20:], capture_output=True).stdout
     try:
-        j = json.loads(zlib.decompressobj().decompress(dec).rstrip(b"\0").decode("utf-8"))
-    except zlib.error as e:
+        return zlib.decompressobj().decompress(dec).rstrip(b"\0").decode("utf-8")
+    except (zlib.error, UnicodeDecodeError) as e:
         raise ValueError(str(e))
-    return j.get("Profiles", [])
+
+
+def write_save_text(path, text):
+    """Writes text as the save at path, as the game does (rsmods_profiles.c rsm_profiles_encode): the old file's first
+    16 header bytes, the plain size with its terminating zero, the zlib stream padded with zeros to whole AES blocks."""
+    import subprocess
+    import zlib
+    with open(path, "rb") as f:
+        header = f.read(16)
+    plain = text.encode("utf-8") + b"\0"
+    z = zlib.compress(plain, 9)
+    z += b"\0" * (-len(z) % 16)
+    enc = subprocess.run(["openssl", "enc", "-e", "-aes-256-ecb", "-nopad", "-K", PROFILE_KEY], input=z,
+                         capture_output=True, check=True).stdout
+    tmp = path + ".new"
+    with open(tmp, "wb") as f:
+        f.write(header + len(plain).to_bytes(4, "little") + enc)
+    os.replace(tmp, path)
+
+
+def local_profiles(path):
+    """-> the profiles of a LocalProfiles.json, in its order ({PlayerName, UniqueID, LastModified, ...} each).
+    Raises OSError or ValueError when it can't be read."""
+    return json.loads(save_text(path)).get("Profiles", [])
 
 
 def profile_list_path(steam, account):
     return os.path.join(steam, str(account), "221680", "remote", "LocalProfiles.json")
+
+
+# A profile's saved INPUT (Options, "DirectConnectDefaultInput" : "<the input's entry>"): the game listens to that
+# input once the profile is entered, whenever a device of that name is there, and to the first input of the list (the
+# test input) otherwise
+SAVED_INPUT_RE = re.compile(r'("DirectConnectDefaultInput"\s*:\s*)"((?:[^"\\]|\\.)*)"')
+
+
+def saved_input_to(text, name, keep_prefix):
+    """-> (text with the saved input set to name, the old one) when the saved input doesn't start with keep_prefix,
+    else (text, None)."""
+    m = SAVED_INPUT_RE.search(text)
+    if not m or m.group(2).startswith(keep_prefix):
+        return text, None
+    return text[:m.start(2) - 1] + json.dumps(name) + text[m.end(2) + 1:], m.group(2)

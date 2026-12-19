@@ -252,6 +252,45 @@ class TestChecks(unittest.TestCase):
             with self.assertRaises(ValueError):
                 L.local_profiles(path)
 
+    def test_saved_inputs_to_test_input(self):
+        """A test profile's saved input of another device -> the test input's channel 1, in the game's save format;
+        one on the test input (co-op player 2's channel 2) stays, and so does every other byte of the text."""
+        import subprocess
+        import zlib
+
+        def save(text):
+            plain = text.encode() + b"\0"
+            z = zlib.compress(plain, 9)
+            z += b"\0" * (-len(z) % 16)
+            enc = subprocess.run(["openssl", "enc", "-e", "-aes-256-ecb", "-nopad", "-K", L.PROFILE_KEY], input=z,
+                                 capture_output=True, check=True).stdout
+            return b"EVAS" + bytes(range(1, 13)) + len(plain).to_bytes(4, "little") + enc
+
+        p1 = '{\n"Options" : {\n"DirectConnectDefaultInput" : "Steinberg UR22mkII channel 1",\n"InputMode" : 3.0\n}\n}'
+        p2 = '{\n"Options" : {\n"DirectConnectDefaultInput" : "RS Re-ARMed Test Input channel 2"\n}\n}'
+        with tempfile.TemporaryDirectory() as t:
+            remote = os.path.dirname(L.profile_list_path(t, 123))
+            os.makedirs(remote)
+            for name, text in (("A_PRFLDB", p1), ("B_PRFLDB", p2)):
+                with open(os.path.join(remote, name), "wb") as f:
+                    f.write(save(text))
+            with open(os.path.join(remote, "C_PRFLDB"), "wb") as f:
+                f.write(b"not a save")
+            out = run.saved_inputs_to_test_input(t, 123)
+            self.assertEqual(out[0], 'A_PRFLDB: saved input "Steinberg UR22mkII channel 1" -> '
+                                     '"RS Re-ARMed Test Input channel 1"')
+            self.assertTrue(out[1].startswith("C_PRFLDB: saved input left as it is"))
+            self.assertEqual(len(out), 2)
+            self.assertEqual(L.save_text(os.path.join(remote, "A_PRFLDB")),
+                             p1.replace("Steinberg UR22mkII channel 1", "RS Re-ARMed Test Input channel 1"))
+            self.assertEqual(L.save_text(os.path.join(remote, "B_PRFLDB")), p2)
+            with open(os.path.join(remote, "A_PRFLDB"), "rb") as f:
+                self.assertEqual(f.read(16), b"EVAS" + bytes(range(1, 13)))
+            self.assertEqual(run.saved_inputs_to_test_input(t, 123)[:1], ["C_PRFLDB: saved input left as it is: "
+                                                                          "%s: not a save (no EVAS)"
+                                                                          % os.path.join(remote, "C_PRFLDB")])
+            self.assertEqual(run.saved_inputs_to_test_input(os.path.join(t, "none"), 123), [])
+
     def test_bass_colour_and_open_lines(self):
         lines = ["[rsmods] seven-string: the bass's low B shows string 6's colours, a 6-string bass's high C a guitar's "
                  "B string's",

@@ -57,6 +57,8 @@ SNAP_SECS = 3
 # cents sharp in both editions).
 FAKE_NOTES = (40, 35, 30, 23, 21)
 FAKE_FALLBACK = "tone:39.88,silence"
+TEST_INPUT = "RS Re-ARMed Test Input"
+P1_INPUT = TEST_INPUT + " channel 1"
 # Capabilities a case may need that this runner or the builds do not have yet (gt_cases: needs=...)
 NOT_DRIVEN = set()
 
@@ -94,6 +96,29 @@ def fake_input(root):
                 w.writeframes(fr)
         os.replace(tmp, out)
     return out + ",silence"
+
+
+def saved_inputs_to_test_input(steam, account):
+    """Every profile of the test saves' account whose saved INPUT is another device than the test input -> the test
+    input's channel 1. The game listens to a profile's saved input whenever a device of that name is there, so the
+    player's interface plugged into this Mac would take the test input's place (Learn & Play's test saves named a
+    Steinberg UR22mkII: its bass heard only the silent interface, run 20261219-233554). -> lines for the log."""
+    remote = os.path.dirname(L.profile_list_path(steam, account))
+    try:
+        names = sorted(n for n in os.listdir(remote) if n.endswith("_PRFLDB"))
+    except OSError:
+        return []
+    out = []
+    for n in names:
+        p = os.path.join(remote, n)
+        try:
+            text, old = L.saved_input_to(L.save_text(p), P1_INPUT, TEST_INPUT)
+            if old is not None:
+                L.write_save_text(p, text)
+                out.append('%s: saved input "%s" -> "%s"' % (n, old, P1_INPUT))
+        except (OSError, ValueError, subprocess.CalledProcessError) as e:
+            out.append("%s: saved input left as it is: %s" % (n, e))
+    return out
 
 
 def say(*a):
@@ -719,6 +744,10 @@ class Runner:
             try:
                 rec_sess["charts"] = self.place_charts(inst, g)
                 write_ini(inst.ini, ini_text(base, C.TEST_BASE, g["start_ini"]))
+                account = ((self.profiles or {}).get(inst.edition) or {}).get("account")
+                if "fake_input" not in self.missing[inst.edition] and account:
+                    for line in saved_inputs_to_test_input(inst.steam, account):
+                        say("  test saves: " + line)
             except Stuck as e:
                 for c in g["cases"]:
                     res.append(self.case_result(c, inst.edition, None, "FAIL", 0.0, why=str(e)))

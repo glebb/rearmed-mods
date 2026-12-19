@@ -147,8 +147,13 @@ test input playing; the host starts, the song's tones reach it (its log), it sto
 RS Re-ARMed's audio layer (both editions, `shims/coreaudio/`) has a test device, on only with
 `RS_AUDIO_FAKE_INPUT=entry,entry,...` (up to 8 channels): a WAV path (looped), `tone:MIDI[:SECONDS]` (a plucked
 note; a fraction is cents), `calibrate[:MIDI]`, or `silence`. It is "RS Re-ARMed Test Input", listed after a cable
-and before other interfaces. The test saves' INPUT already hears its channel 1 in both editions, so no Path/Input
-route is needed for player 1.
+and before other interfaces. No Path/Input route is needed for player 1: before every game start the runner sets each
+test profile's saved INPUT (`DirectConnectDefaultInput`) that names another device to the test input's channel 1
+(`run.saved_inputs_to_test_input`, a `test saves:` line), and keeps one already on the test input (co-op player 2's
+channel 2). The game listens to a profile's saved input whenever a device of that name is there, so an interface
+plugged into the test Mac took the test input's place: Learn & Play's test saves named a Steinberg UR22mkII, and its
+Bass heard only that silent interface, `game note` sweeping 25-100 on noise (the guitar's note field is gated by level,
+the bass's isn't).
 
 Every game a run starts gets channel 1 `<root>/runner/fake-cycle.wav` and channel 2 `silence` (with
 `RS_AUDIO_LOG=1` for the input's peak line). The WAV is the fixtures' plucked notes one after another, 4 s each and
