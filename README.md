@@ -2,7 +2,7 @@
 
 [RSMods](https://github.com/Lovrom8/RSMods) for **RS Re-ARMed**, the native Apple Silicon port of Rocksmith 2014, and
 some mods of its own. One library for both of RS Re-ARMed's apps, RS Re-ARMed and RS Re-ARMed Learn & Play, and a Mac app
-to install and set it up. RS Re-ARMed's Linux edition, which runs the Mac game and Learn & Play on an x86-64 PC, gets
+to install and set it up. RS Re-ARMed's Linux edition, which runs the Mac game and Learn & Play on a PC, gets
 the same library built for Linux, one file for both games, with the same settings app in GTK, as an AppImage.
 
 RSMods, "the Rocksmith Mods that nobody asked for", is a mod collection for the Windows version of Rocksmith
@@ -66,6 +66,8 @@ not made or endorsed by the RSMods team, and not affiliated with Ubisoft. Rocksm
   not on Linux. The AppImage runs on a system with glibc 2.35 (Ubuntu 22.04) or newer, and needs Python 3 with GTK 3,
   which a Linux desktop has, and FUSE. To build from source: a C compiler and zlib's headers, and FreeType's and
   fontconfig's for the mods' text ([`linux/README.md`](linux/README.md)).
+- On an arm64 PC with Linux (a beta): RS Re-ARMed 1.24.0 or later, with the Mac game, Learn & Play or both. The mods
+  and the app are the same, in a file of their own (`Re-ARMed_Mods-<version>-aarch64.AppImage`).
 
 rearmed-mods doesn't change the game or RS Re-ARMed: it is one library in each edition's mods folder. Delete it and the game
 is as before.
@@ -769,9 +771,10 @@ change to your game files:
 
 RSMods on Windows patches the 32-bit Windows executable at fixed addresses and changes Direct3D 9 draws. On the Mac, RS
 Re-ARMed has no original machine code at run time: the game is translated to C and compiled for arm64. Its Linux edition
-runs the Mac game's own x86-64 code as it is, and gives mods the same ways in, by the same names. So
-rearmed-mods works from what RS Re-ARMed gives mods, and has no address of a game, which is why one file runs on both
-of the Mac's editions, and the same sources, built as `rearmed-mods.so`, on Linux:
+runs the Mac game's own x86-64 code as it is on an x86-64 PC, and translates it as on the Mac on an arm64 one; both give
+mods the same ways in, by the same names. So rearmed-mods works from what RS Re-ARMed gives mods, and has no address of
+a game, which is why one file runs on both of the Mac's editions, and the same sources, built as `rearmed-mods.so`, on
+Linux:
 
 - **Hook points**, by name: the library runs code before and after some game functions (each frame, key events, Wwise
   audio events, the game's focus, the camera frustum, the Riff Repeater speed conversion, the two-cable check, the tone

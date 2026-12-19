@@ -49,16 +49,18 @@ Consequences for the mods:
 
 ## RS Re-ARMed on Linux
 
-RS Re-ARMed's Linux edition runs the Mac game on an x86-64 PC. It translates nothing: the game's own x86-64 code runs
-as it is, at its own addresses, under a program that loads it and answers its calls to macOS. From RS Re-ARMed
-1.24.0 it runs Learn & Play too, translated as on the Mac, in a program of its own (`rs2014_lp`). Both programs
-have the Mac apps' runtime and mod loader, so a mod finds the same ways in, by each game's names:
+On an x86-64 PC RS Re-ARMed's Linux edition translates nothing of the Mac game: the game's own x86-64 code runs as it
+is, at its own addresses, under a program (`rs-rearmed`) that loads it and answers its calls to macOS. From RS Re-ARMed
+1.24.0 it runs Learn & Play too, translated as on the Mac, in a program of its own (`rs2014_lp`), and both games on
+arm64 PCs (a beta), where the Mac game is translated as well. The programs have the Mac apps' runtime and mod loader,
+so a mod finds the same ways in, by each game's names:
 
 - **A mods folder**: every `.so` in `~/.local/share/rs-rearmed/mods/`, or `rs-rearmed/learn-play/mods/` for Learn &
   Play (`RS_LOAD_MODS=0` and `RS_MODS_PATH` as on the Mac). The game folder, with `RSMods.ini`, is
   `~/.local/share/rs-rearmed/game/`, or `learn-play/game/` (the folder named in `learn-play/game-dir`, as on the Mac).
-- **Hook points, mid points and edits**, each game's, which the program writes into the loaded code. A new one is a
-  new RS Re-ARMed release there too, with nothing rebuilt on the player's PC.
+- **Hook points, mid points and edits**, each game's. For the Mac game on x86-64 the program writes them into the loaded
+  code, so a new one needs a new RS Re-ARMed release but nothing rebuilt on the player's PC; a translated game has them
+  built in, as on the Mac.
 - **The runtime, exported**, as on the Mac, with each game's tables. For the Mac game `rc_target()` is `mac-x64` and
   `rc_slide` is 0: the image is at its own addresses. For Learn & Play `rc_target()` is `win-x86` and `rc_slide` the
   base of the 4 GB guest window, as on the Mac.
@@ -169,8 +171,8 @@ Each mod's source names the game functions and data it uses; their addresses are
   library keeps those, so a Windows player finds the same mods.
 - **Hook points built into RS Re-ARMed, not patching at run time.** Translated functions call each other directly,
   so a function can only be intercepted reliably where the build provides for it. Patching the compiled arm64 code
-  at run time would miss inlined calls and break on every rebuild. (On Linux, RS Re-ARMed writes them into the
-  loaded code; the library still patches nothing.)
+  at run time would miss inlined calls and break on every rebuild. (For the Mac game on x86-64 Linux, RS
+  Re-ARMed writes them into the loaded code; the library still patches nothing.)
 - **The same `RSMods.ini`.** One settings file, and settings that move between platforms.
 - **The game's scene and render steps, not draw calls.** The Windows mods recognise Direct3D draws by their
   geometry and textures. On macOS, hiding Gamebryo objects and switching render steps off by name is simpler and
