@@ -2,8 +2,8 @@
 
 [RSMods](https://github.com/Lovrom8/RSMods) for **RS Re-ARMed**, the native Apple Silicon port of Rocksmith 2014, and
 some mods of its own. One library for both of RS Re-ARMed's apps, RS Re-ARMed and RS Re-ARMed Learn & Play, and a Mac app
-to install and set it up. RS Re-ARMed's Linux edition, which runs the Mac game on an x86-64 PC, gets the same library
-built for Linux, with the same settings app in GTK, as an AppImage.
+to install and set it up. RS Re-ARMed's Linux edition, which runs the Mac game and Learn & Play on an x86-64 PC, gets
+the same library built for Linux, one file for both games, with the same settings app in GTK, as an AppImage.
 
 RSMods, "the Rocksmith Mods that nobody asked for", is a mod collection for the Windows version of Rocksmith
 2014 Remastered, made by LovroM8 and Ffio1 with help from ZagatoZee, Kokolihapihvi and L0fka. rearmed-mods brings
@@ -50,7 +50,7 @@ not made or endorsed by the RSMods team, and not affiliated with Ubisoft. Rocksm
   released with this library. That RS Re-ARMed moved the
   added strings' lines into a group of their own (`seven_line`), so rearmed-mods 0.18.0 and older lose those lines
   on it: update both together.
-- A third and a fourth player (RS Re-ARMed's **Players**) need the RS Re-ARMed after 1.23.0 for Seven-String's
+- A third and a fourth player (RS Re-ARMed's **Players**) need RS Re-ARMed 1.24.0 for Seven-String's
   count per player; with an older one the mods are as they were ([With three or four players](#with-three-or-four-players)).
 - Pitch Shifter needs RS Re-ARMed's hook point on the guitar input: the Mac edition has it, Learn & Play from the RS
   Re-ARMed after 1.17.1. With an older one it stays off in Learn & Play.
@@ -59,7 +59,8 @@ not made or endorsed by the RSMods team, and not affiliated with Ubisoft. Rocksm
   (RS Re-ARMed's file providers, 1.14.0) is found from that version on; before it, only archives that are files.
 - macOS 13 or later for the app.
 - To build from source: the Xcode command line tools (`xcode-select --install`), with Swift 5.9 or later.
-- On Linux: an x86-64 PC with RS Re-ARMed's Linux edition, 1.23.0 or later (its first release). It has
+- On Linux: an x86-64 PC with RS Re-ARMed's Linux edition, 1.23.0 or later (its first release); for Learn & Play,
+  RS Re-ARMed 1.24.0, the first with Learn & Play on Linux. It has
   everything the mods above need from RS Re-ARMed, the note and highway colors and Sunlight on its OpenGL renderer.
   Every mod is there but Tone Host and Song Stems, whose helpers are Mac programs; the settings app shows the two as
   not on Linux. The AppImage runs on a system with glibc 2.35 (Ubuntu 22.04) or newer, and needs Python 3 with GTK 3,
@@ -97,13 +98,14 @@ Profile, which is on as in RSMods.
 2. Quit RS Re-ARMed if it's running, and click **Install Mods** at the top of the app's window.
 3. Start RS Re-ARMed as usual, and turn mods on in the app.
 
-The AppImage is Re-ARMed Mods as the Mac has it, in GTK: the same pages, mods, settings and keys, for the one edition
-Linux has. It carries the library and copies it into RS Re-ARMed's Linux home, `~/.local/share/rs-rearmed/mods/`, which
-the game loads at startup; a newer AppImage offers **Update Mods**, and **Remove Mods** takes the library out again.
-`--menu` (`./Re-ARMed_Mods-<version>-x86_64.AppImage --menu`) adds the app to the desktop's applications menu, with a
-copy of the AppImage kept in `~/.local/share/rearmed-mods/`, so the download can go; `--no-menu` takes out the entry,
-the kept copy and its icon. The game creates `RSMods.ini` in `~/.local/share/rs-rearmed/game/` on its first start with
-the mods. More, and what differs from the Mac, in [`linux/README.md`](linux/README.md).
+The AppImage is Re-ARMed Mods as the Mac has it, in GTK: the same pages, mods, settings and keys, and the same switch
+between the Mac game's and Learn & Play's settings. It carries the library and copies it into RS Re-ARMed's Linux home,
+`~/.local/share/rs-rearmed/mods/`, and `learn-play/mods/` if Learn & Play is installed, which the game loads at startup;
+a newer AppImage offers **Update Mods**, and **Remove Mods** takes the library out again. `--menu`
+(`./Re-ARMed_Mods-<version>-x86_64.AppImage --menu`) adds the app to the desktop's applications menu, with a copy of the
+AppImage kept in `~/.local/share/rearmed-mods/`, so the download can go; `--no-menu` takes out the entry, the kept copy
+and its icon. The game creates `RSMods.ini` in `~/.local/share/rs-rearmed/game/` (`learn-play/game/` for Learn & Play)
+on its first start with the mods. More, and what differs from the Mac, in [`linux/README.md`](linux/README.md).
 
 ### From source
 
@@ -114,16 +116,16 @@ cd rearmed-mods
 gui/build-app.sh --open   # the app, with the library inside
 ```
 
-On Linux, `linux/build.sh --install` builds the library into RS Re-ARMed's mods folder, and `linux/gui/rearmed-mods`
+On Linux, `linux/build.sh --install` builds the library into RS Re-ARMed's mods folders, and `linux/gui/rearmed-mods`
 is the settings app ([`linux/README.md`](linux/README.md)).
 
 To uninstall, remove the mods in the app (or delete `rearmed-mods.dylib` from the mods folders), then delete the app
 and, if you like, `RSMods.ini` in the game folder. On Linux, remove the mods in the app (or delete `rearmed-mods.so`
-from `~/.local/share/rs-rearmed/mods/`), then run the AppImage with `--no-menu`, even if
-you never added the app to the menu: every start writes a desktop entry that no menu shows, and an icon, for the
+from `~/.local/share/rs-rearmed/mods/` and `learn-play/mods/`), then run the AppImage with `--no-menu`, even
+if you never added the app to the menu: every start writes a desktop entry that no menu shows, and an icon, for the
 window's icon on KDE Plasma. `--no-menu` takes these out, and the menu's entry and the kept copy. Then delete the
-AppImage and, if you like, `RSMods.ini` in the game folder (`~/.local/share/rs-rearmed/game/`) and the app's preferences
-(`~/.config/rearmed-mods/`).
+AppImage and, if you like, `RSMods.ini` in the game folders (`~/.local/share/rs-rearmed/game/`, `learn-play/game/`)
+and the app's preferences (`~/.config/rearmed-mods/`).
 
 ## Settings
 
@@ -137,7 +139,8 @@ The mods re-read the file while the game runs: a change takes effect within a se
 **Re-ARMed Mods.app** (in `gui/`) edits it, with the labels of the Windows RSMods GUI: the mods are on the sidebar's pages by what
 they change (**Screen**, **Highway & Neck**, **Colors**, **Practice**, **Sound & Tones** and so on), each with a switch, and a mod that is on shows its
 settings and its keys under it (click a key field, press a key); **Keybindings** has every key, and the search field finds a mod by name. The switch at the bottom left goes
-between the two editions' settings. On Linux the AppImage's app (in `linux/gui/`) is the same, for its one edition.
+between the two editions' settings. On Linux the AppImage's app (in `linux/gui/`) is the same, its switch named
+Mac game and Learn & Play.
 Or edit the file in any text editor.
 
 Keys are letters, digits, `F1`-`F20` or Windows `VK_` names (as RSMods writes them), mapped to the Mac keys.
@@ -803,7 +806,8 @@ keys, key presses, what each mod changes.
 `RS_LOAD_MODS=0` (with `launchctl setenv`) starts RS Re-ARMed without any mods.
 
 On Linux, `RS_MODS_LOG=1` in `~/.local/share/rs-rearmed/options.env`, or in the environment the game starts with, does
-the same, and the lines go to `~/.local/share/rs-rearmed/logs/last-run.log`. `RS_LOAD_MODS=0`, in `options.env` or in
+the same, and the lines go to `~/.local/share/rs-rearmed/logs/last-run.log`; for Learn & Play, in
+`learn-play/options.env`, to `learn-play/logs/last-run.log`. `RS_LOAD_MODS=0`, in `options.env` or in
 the environment (in RS Re-ARMed's **Settings and switches**: **Load mods at startup** off), starts the game without
 mods.
 
@@ -821,7 +825,7 @@ For finding what a mod should hook or hide. None of these are in the app; all ar
 
 ```
 build.sh                 builds build/rearmed-mods.dylib (--install: into RS Re-ARMed's mods folders)
-linux/build.sh           builds build/linux/rearmed-mods.so, for RS Re-ARMed on Linux (--install: into its mods folder)
+linux/build.sh           builds build/linux/rearmed-mods.so, for RS Re-ARMed on Linux (--install: into its mods folders)
 VERSION                  the library's and the app's version
 src/rsmods.c, .h         the core: hooks, game state, Wwise calls, the mod list
 src/rsmods_ini.c         RSMods.ini (defaults, key names)
