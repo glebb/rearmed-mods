@@ -7,6 +7,7 @@ recorded, the wheel over the controls and a page's place.
     python3 linux/gui/test_gui.py        (test.sh runs it on Linux; the first part runs anywhere)
 """
 import datetime
+import filecmp
 import locale
 import os
 import re
@@ -527,6 +528,37 @@ class TheLibrary(Folders):
         self.assertEqual(lib.state, (library.INSTALLED, "0.7.0"))
         self.assertTrue(os.path.isfile(self.lp_installed()))
         self.assertFalse(os.path.exists(self.installed()))
+
+    def test_the_other_machines_library_is_not_installed(self):
+        self.addCleanup(setattr, library, "MACHINE", library.MACHINE)
+
+        def built_for(e_machine, name, version="0.7.0"):
+            path = self.tagged(version, name)
+            with open(path, "rb") as f:
+                tag = f.read()
+            with open(path, "wb") as f:
+                f.write(b"\x7fELF" + bytes(14) + bytes([e_machine, 0]) + tag)
+            return path
+
+        x86_64, arm64 = built_for(0x3E, "x86_64.so"), built_for(0xB7, "aarch64.so", "0.6.0")
+        for machine, right, wrong, texts in (
+                ("aarch64", arm64, x86_64, ("This app is for x86-64 PCs", "This PC is arm64. To install the mods, "
+                 "download Re-ARMed_Mods-0.7.0-aarch64.AppImage. The settings below work either way.")),
+                ("x86_64", x86_64, arm64, ("This app is for arm64 PCs", "This PC is x86-64. To install the mods, "
+                 "download Re-ARMed_Mods-0.6.0-x86_64.AppImage. The settings below work either way."))):
+            library.MACHINE = machine
+            lib = library.ModsLibrary(right, lambda: False)
+            lib.install(self.lp_game)
+            self.assertEqual(lib.state[0], library.INSTALLED)
+            lib = library.ModsLibrary(wrong, lambda: False)
+            lib.refresh(self.lp_game)
+            self.assertEqual(lib.state, (library.OTHER_MACHINE, None))
+            lib.install(self.lp_game)
+            self.assertEqual(lib.state, (library.OTHER_MACHINE, None))
+            self.assertEqual((lib.title(), lib.detail(), lib.message, lib.kind()), texts + (None, "warning"))
+            self.assertTrue(filecmp.cmp(self.lp_installed(), right, shallow=False))  # the one that works stays
+        library.MACHINE = "arm64"  # (a Mac's name, where the tests run: neither of Linux's two)
+        self.assertIsNone(library.other_machine(x86_64))
 
     def test_an_edition_without_it_is_an_update(self):
         lib = self.library()

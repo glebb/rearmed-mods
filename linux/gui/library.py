@@ -5,6 +5,7 @@ which is a Mac program.
 """
 import filecmp
 import os
+import platform
 import re
 import shutil
 import subprocess
@@ -13,9 +14,29 @@ FILE_NAME = "rearmed-mods.so"
 VERSION_MARKER = b"rearmed-mods-version:"
 HERE = os.path.dirname(os.path.abspath(__file__))
 
-# The states, as the Mac app's: (name, version or None)
-NO_REARMED, NOT_INSTALLED, INSTALLED, UPDATE_AVAILABLE, NEWER_INSTALLED, NO_BUNDLED = (
-    "noRearmed", "notInstalled", "installed", "updateAvailable", "newerInstalled", "noBundledLibrary")
+# This machine: "x86_64" or "aarch64" on Linux
+MACHINE = platform.machine()
+# The machines a library is built for, by its ELF header's e_machine (byte 18): (Linux's name, what a player reads)
+BUILDS = {0x3E: ("x86_64", "x86-64"), 0xB7: ("aarch64", "arm64")}
+
+
+def other_machine(path):
+    """The names in BUILDS of the machine the library is for and of this one, when they are two; else None. An app for
+    the other machine may open here (box64 and FEX run x86-64 programs on arm64, and the app is the system's Python's),
+    but the game can't load its library."""
+    try:
+        with open(path, "rb") as f:
+            head = f.read(20)
+    except OSError:
+        return None
+    built = BUILDS.get(head[18]) if len(head) == 20 and head[:4] == b"\x7fELF" else None
+    here = next((b for b in BUILDS.values() if b[0] == MACHINE), None)
+    return (built, here) if built and here and built != here else None
+
+
+# The states, as the Mac app's, and OTHER_MACHINE (other_machine): (name, version or None)
+NO_REARMED, NOT_INSTALLED, INSTALLED, UPDATE_AVAILABLE, NEWER_INSTALLED, NO_BUNDLED, OTHER_MACHINE = (
+    "noRearmed", "notInstalled", "installed", "updateAvailable", "newerInstalled", "noBundledLibrary", "otherMachine")
 
 
 def carried():
@@ -99,6 +120,9 @@ class ModsLibrary:
         if not self.bundled or not version:
             self.state = (NO_BUNDLED, None)
             return
+        if other_machine(self.bundled):
+            self.state = (OTHER_MACHINE, None)
+            return
         installed = [p for p in map(self.installed_path, editions) if os.path.isfile(p)]
         if not installed:
             self.state = (NOT_INSTALLED, None)
@@ -113,6 +137,9 @@ class ModsLibrary:
     def install(self, game_folder):
         self._set_home(game_folder)
         if not self.bundled:
+            return
+        if other_machine(self.bundled):
+            self.refresh(game_folder)  # (which says so)
             return
         if self.game_is_running():
             self.message = "Quit RS Re-ARMed first."
@@ -149,6 +176,8 @@ class ModsLibrary:
     # What the bar says (the Mac app's LibraryBar)
     def title(self):
         name, v = self.state
+        if name == OTHER_MACHINE:
+            return "This app is for %s PCs" % other_machine(self.bundled)[0][1]
         return {NO_REARMED: "RS Re-ARMed is not installed", NOT_INSTALLED: "The mods are not installed",
                 INSTALLED: "Mods %s installed" % v, NEWER_INSTALLED: "Mods %s installed" % v,
                 UPDATE_AVAILABLE: "Mods update: %s" % (self.bundled_version or ""),
@@ -156,6 +185,10 @@ class ModsLibrary:
 
     def detail(self):
         name, v = self.state
+        if name == OTHER_MACHINE:
+            here = other_machine(self.bundled)[1]
+            return ("This PC is %s. To install the mods, download Re-ARMed_Mods-%s-%s.AppImage. The settings below work "
+                    "either way." % (here[1], self.bundled_version, here[0]))
         return {NO_REARMED: "Install RS Re-ARMed first; the mods run in it. (Or choose its game folder below.)",
                 NOT_INSTALLED: "Install them into RS Re-ARMed's mods folder%s. The settings below work either way."
                 % ("s" if len(self.editions()) > 1 else ""),
