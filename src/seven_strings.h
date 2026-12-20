@@ -65,6 +65,19 @@ static inline int seven_rebuild_target(enum seven_role r, unsigned player, int w
   return seven_rebuild_target_for(r, player, want, was, tuners, song, SEVEN_STOCK);
 }
 
+// RS Re-ARMed's third and fourth player (Players), 2 and 3: their tuning is stored under their own number before their
+// guitars are made, anew for each tuner turn and each song, so the count it asks for is kept for those builds, never
+// rebuilt
+static inline int seven_player_later(unsigned player) { return player >= 2 && player < 4; }
+// The player whose guitar profile the guitar manager loads next (seven_gkm): RS Re-ARMed's word when it makes a third
+// or fourth player's guitar (`theirs`, rs_players_guitar_for: 2 or 3, else -1 or no such function), on the Mac through
+// a copy of the game's manager as its player 1; else the game's number, any but 0 to 3 taken as 1 (Player 2's count,
+// as before)
+static inline int seven_load_player(int theirs, int32_t game) {
+  if (seven_player_later((unsigned)theirs)) return theirs;
+  return game >= 0 && game < 4 ? game : 1;
+}
+
 // rs7string's NormaliseSlot1: a mode entry stores player 0's tuning only, so player 1's guitar of 7 or 8 strings (or bass
 // of 5 or 6) built for a co-op song goes back to the stock count with it. `wide`: player 1's instrument is built or
 // wanted with more than the stock strings; never while a player tuner holds a guitar.

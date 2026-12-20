@@ -222,7 +222,7 @@ void rsm_scene_each(void (*fn)(uint64_t obj, int kind, const char *cls, void *ct
 // ------------------------------------------------------------------------------------------------
 #define MAX_OWNERS 16
 #define MAX_NAMES 32
-#define MAX_HIDDEN 512
+#define MAX_HIDDEN 2048  // four players' guitars and highways about double the scene
 
 static struct {
   const char *owner;

@@ -18,7 +18,10 @@
 // player: the Mac's own argument, Learn & Play's through seven_gkr, which sets the player of its call), the profile load
 // of player 1 writes player 1's count (GKM says whose profile it is), and a mode entry, which stores player 0's tuning
 // only, also rebuilds player 1's extended guitar or bass to the stock count (rs7string's NormaliseSlot1). Without the
-// point (an older RS Re-ARMed) player 1 is built with the stock count as before.
+// point (an older RS Re-ARMed) player 1 is built with the stock count as before. RS Re-ARMed's third and fourth player
+// (Players, 2 and 3): their tuning is stored under their own number before their guitars are made, so it sets their
+// count with no rebuild, and their profile loads take it, by RS Re-ARMed's rs_players_guitar_for (the Mac asks a copy
+// of the manager for them as its player 1; without that function they have Player 2's count).
 //
 // Wave 2: the manifest keys are four (Rs7String6 / 7 for a guitar of 7 / 8 strings, Rs7String4 / 5 for a bass of 5 / 6),
 // the counts per instrument are the model's (seven_desired_guitar / seven_desired_bass), and a count past the stock
@@ -54,6 +57,7 @@
 // What rs7string has and this part hasn't (the chords are another part): the chord template redirect of the section
 // dimming (TP2), 8 strings ([neck] eight), the settings (string7_line, string7_v, headstock_peg: the defaults are the
 // behaviour), the rebuild-timing watcher, SEH.
+#include <dlfcn.h>
 #include <stdarg.h>
 #include <stdio.h>
 
@@ -145,6 +149,7 @@ static int g_gkm_fresh;              // seven_gkm ran since the last profile loa
 static int g_coop;                   // the points of local co-op are taken (seven_gkr)
 static unsigned g_rebuild_player;    // the player whose rebuild seven_rebuild_player is running (seven_gkr), 0 otherwise
 static uint8_t *g_manager;           // the guitar manager (seven_gkm)
+static int (*g_guitar_for)(void);    // RS Re-ARMed's rs_players_guitar_for: whose guitar is made now (NULL: older)
 
 int seven_strings_desired(void) { return seven_desired_guitar(0); }
 
@@ -233,9 +238,11 @@ static void on_gkc(rc_mid_frame *f, void *user) {
   const int n = bass ? (g_bass_ok ? seven_desired_bass(g_load_player) : SEVEN_BASS_STOCK) : seven_desired_guitar(g_load_player);
   if (bass && n == SEVEN_BASS_STOCK) return;
   RC_ST(uint8_t, FIELD(profile, guitar_profile_strings), n);
-  static int last[2] = {SEVEN_STOCK, SEVEN_BASS_STOCK};
-  if (n != last[bass]) slog("%s profile %p loaded with %d strings (player %d)", bass ? "bass" : "guitar", (void *)profile, n, g_load_player);
-  last[bass] = n;
+  static int last[SEVEN_PLAYERS][2] = {{SEVEN_STOCK, SEVEN_BASS_STOCK}, {SEVEN_STOCK, SEVEN_BASS_STOCK},
+                                       {SEVEN_STOCK, SEVEN_BASS_STOCK}, {SEVEN_STOCK, SEVEN_BASS_STOCK}};
+  const int p = g_load_player >= 0 && g_load_player < SEVEN_PLAYERS ? g_load_player : 1;  // each player's own last
+  if (n != last[p][bass]) slog("%s profile %p loaded with %d strings (player %d)", bass ? "bass" : "guitar", (void *)profile, n, g_load_player);
+  last[p][bass] = n;
 }
 
 // GKB (Learn & Play): the bass branch's count, written as the game's 4 (before its peg word's store): the same
@@ -274,8 +281,12 @@ static void on_gke(rc_mid_frame *f, void *user) {
 // 1 makes that load six strings, the safe side)
 static void on_gkm(rc_mid_frame *f, void *user) {
   if (!seven_on) return;
-  g_load_player = (int32_t)SEVEN_GET(f, "player") != 0;
+  const int theirs = g_guitar_for ? g_guitar_for() : -1;
+  g_load_player = seven_load_player(theirs, (int32_t)SEVEN_GET(f, "player"));
   g_gkm_fresh = 1;
+  // a third or fourth player's: on the Mac the manager is RS Re-ARMed's copy, not the game's, whose players 0 and 1
+  // the readers here read
+  if (seven_player_later((unsigned)theirs)) return;
   uint8_t *m = PTR(f, "manager");
   if (m != g_manager) slog("guitar manager %p", (void *)m);
   g_manager = m;
@@ -366,11 +377,17 @@ static void on_gkt(rc_mid_frame *f, void *user) {
   uint64_t caller = SEVEN_GET(f, "caller");
   const uint8_t *tuning = PTR(f, "tuning");
   // Player 1 (local co-op) only with its points: else it is built with the stock counts as before
-  if (player > 1 || (player == 1 && !g_coop)) return;
+  if ((player > 1 && !seven_player_later(player)) || (player == 1 && !g_coop)) return;
   const int has6 = has_key(tuning, g_keys[0]), has7 = has_key(tuning, g_keys[1]);
   const int has4 = has_key(tuning, g_keys[2]), has5 = has_key(tuning, g_keys[3]);
   const int want = seven_wanted_guitar(has6, has7, seven_feature(SEVEN_F_EIGHT) && g_pegs_ok, 1);
   const int want_bass = seven_wanted_bass(has4, has5, g_bass_ok && seven_feature(SEVEN_F_BASS));
+  if (seven_player_later(player)) {  // RS Re-ARMed's Players: the count their next guitar is made with
+    if (want != seven_desired_guitar((int)player) || want_bass != seven_desired_bass((int)player))
+      slog("target tuning stored (player %u): %d strings (bass %d) for their next guitar", player, want, want_bass);
+    seven_set_desired((int)player, want, want_bass);
+    return;
+  }
   const int was = seven_desired_guitar((int)player), was_bass = seven_desired_bass((int)player);
   const char *mode;
   enum seven_role r = role_of(caller, &mode);
@@ -803,6 +820,8 @@ int seven_strings_init(void) {
     memcpy(k, keys[i], strlen(keys[i]) + 1);
     g_keys[i] = k;
   }
+  // RS Re-ARMed with a third and a fourth player: each one's guitar with its own count (without it Player 2's)
+  g_guitar_for = (int (*)(void))dlsym(RTLD_DEFAULT, "rs_players_guitar_for");
   static const struct {
     const char *name;
     rc_mid_fn fn;

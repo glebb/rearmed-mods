@@ -5,12 +5,18 @@
 
 #include "rsmods.h"
 
+// A Multiplayer song's stage is Split_Game, and its pause menu's tuner LearnASong_PauseTunerMP, which RSM_SONG_MODES
+// leaves out so that the other in-song mods stay off there; the skyline is taken off in them as well, with two players
+// or more.
+static const char *const MULTIPLAYER_SONG[] = {"Split_Game", "LearnASong_PauseTunerMP", NULL};
+static int in_song(void) { return rsm_menu_in(RSM_SONG_MODES) || rsm_menu_in(MULTIPLAYER_SONG); }
+
 static void tick(void) {
   static const char *const NAMES[] = {"BannerRenderStep*", NULL};  // one per player
   int on = 0;
   if (rsm_on("Skyline")) {
     const char *when = rsm_get("Toggle Switches", "ToggleSkylineWhen");
-    on = (when && !strcasecmp(when, "startup")) || rsm_menu_in(RSM_SONG_MODES);
+    on = (when && !strcasecmp(when, "startup")) || in_song();
   }
   rsm_scene_hide("skyline", NAMES, RSM_STEP_OFF, on);
 }

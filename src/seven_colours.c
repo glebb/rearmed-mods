@@ -507,8 +507,12 @@ unsigned seven_colours_ramp_serial(void) { return g_serial; }
 // ------------------------------------------------------------------------------------------------
 // seven_cbuv / seven_cbrgb / seven_cbstr (Learn & Play's three getters) and seven_cbget / seven_cbgetv (the Mac's two,
 // which take the kind): the string a player's colour is read for (seven_bass_slot)
+static int (*g_colour_for)(void);  // RS Re-ARMed's rs_players_colour_for (NULL: an older one)
 static void remap(rc_mid_frame *f) {
   const unsigned player = (unsigned)SEVEN_GET(f, "player");
+  // a third or fourth player's string, asked as Player 1's or 2's (RS Re-ARMed's Players): the stock columns, not that
+  // player's extended bass's
+  if (g_colour_for && g_colour_for() >= 0) return;
   if (player > 1 || !atomic_load_explicit(&g_shift[player], memory_order_relaxed)) return;
   const int string = (int)SEVEN_GET(f, "string");
   const int to = seven_bass_slot(string, 1, atomic_load_explicit(&g_song_swap, memory_order_relaxed),
@@ -566,6 +570,7 @@ int seven_colours_init(void) {
                 {"seven_cmfall", cmfall}};
   for (size_t i = 0; i < sizeof points / sizeof *points; i++)
     if (seven_mid(points[i].name, points[i].fn)) return -1;
+  g_colour_for = (int (*)(void))dlsym(RTLD_DEFAULT, "rs_players_colour_for");
   // Per player: optional (an RS Re-ARMed before them has the song-wide swap only)
   static const struct seven_point per_player[] = {{"seven_cbuv", cb, 0},     {"seven_cbrgb", cb, 0},
                                                   {"seven_cbstr", cb, 0},    {"seven_cbget", cb_kind, 0},

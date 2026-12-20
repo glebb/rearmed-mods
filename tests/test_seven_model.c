@@ -71,8 +71,12 @@ int main(void) {
   CHECK(seven_desired_guitar(1) == 8 && seven_desired_bass(1) == 6 && seven_desired_guitar(0) == 6);
   seven_set_desired(0, 99, 0);
   CHECK(seven_desired_guitar(0) == 8 && seven_desired_bass(0) == 4);
-  seven_set_desired(2, 7, 5);
-  CHECK(seven_desired_guitar(2) == 6 && seven_desired_bass(-1) == 4);
+  seven_set_desired(2, 7, 5);  // RS Re-ARMed's third and fourth player have counts of their own
+  CHECK(seven_desired_guitar(2) == 7 && seven_desired_bass(2) == 5 && seven_desired_guitar(1) == 8);
+  seven_set_desired(3, 8, 6);
+  CHECK(seven_desired_guitar(3) == 8 && seven_desired_bass(3) == 6 && seven_desired_guitar(2) == 7);
+  seven_set_desired(4, 7, 5);
+  CHECK(seven_desired_guitar(4) == 6 && seven_desired_bass(4) == 4 && seven_desired_bass(-1) == 4);
 
   // bass setups (SetupPlayer)
   int a = 0, b = 0, c = 0;
@@ -103,12 +107,22 @@ int main(void) {
   seven_bass_setup(&c, 0, 0, 0, seven_ms_of(4294966.0 + 20.0));  // a later song, a guitar alone: both go
   CHECK(seven_bass_max_strings() == 0 && seven_bass_any_guitar() && seven_bass_strings_of(&a) == 0);
   seven_bass_clear();
+  // four players' detectors fit (RS Re-ARMed's Players): a fourth's setup doesn't push out Player 1's low B
+  int d = 0, e = 0;
+  seven_bass_setup(&a, 2, 6, 0, 1000);
+  seven_bass_setup(&b, 0, 0, 0, 1100);
+  seven_bass_setup(&d, 0, 0, 0, 1200);
+  seven_bass_setup(&e, 2, 5, 0, 1300);
+  CHECK(seven_bass_strings_of(&a) == 6 && seven_bass_strings_of(&e) == 5 && seven_bass_max_strings() == 6);
+  seven_bass_clear();
   seven_bass_setup(&a, 2, 6, 0, 1000);
   seven_bass_setup(&b, 0, 0, 0, 3000);
+  seven_bass_setup(&d, 0, 0, 0, 3100);
+  seven_bass_setup(&e, 0, 0, 0, 3200);
   seven_bass_setup(&c, 2, 5, 0, 6000);  // a is 5000 old: kept; the table is full: the oldest (a) is replaced
   CHECK(seven_bass_strings_of(&a) == 0 && seven_bass_strings_of(&c) == 5 && seven_bass_strings_of(&b) == 0);
   CHECK(seven_bass_any_guitar() && seven_bass_max_strings() == 5);
-  seven_bass_setup(&a, 2, 6, 0, 9001);  // b (3000) is 6001 old: dropped; c (6000) stays
+  seven_bass_setup(&a, 2, 6, 0, 9001);  // b, d, e (3000 to 3200) are over 5000 old: dropped; c (6000) stays
   CHECK(!seven_bass_any_guitar() && seven_bass_strings_of(&c) == 5 && seven_bass_strings_of(&a) == 6);
   seven_bass_setup(&b, 0, 0, 0, 20000);  // everything earlier is dropped
   CHECK(seven_bass_max_strings() == 0 && seven_bass_any_guitar() && seven_bass_strings_of(&a) == 0);

@@ -15,8 +15,16 @@ typedef struct {
   char gear[SONG_PLAN_SLOTS][SONG_PLAN_GEAR];      // " Knob=value ... @chain=Gear,Gear" as Tone Host sends a tone; "" an empty slot
 } song_plan;
 
-// The knobs Tone Host passes on, of all the game sets by name
+// Another player's knob: the game names Player 2's sound parameters as Player 1's with "_01" after them, and RS
+// Re-ARMed's Players names those of players 3 and 4 with "_02" and "_03". None of Player 1's ends so.
+static inline int song_plan_other_player(const char *n) {
+  size_t l = strlen(n);
+  return l > 3 && n[l - 3] == '_' && n[l - 2] == '0' && n[l - 1] >= '1' && n[l - 1] <= '3';
+}
+
+// The knobs Tone Host passes on, of all the game sets by name: Player 1's
 static inline int song_plan_is_gear(const char *n) {
+  if (song_plan_other_player(n)) return 0;
   static const char *const prefixes[] = {"Amp_", "Bass_", "DI_", "Pedal_", "Rack_", "Meter_Tone_Balance_Return", NULL};
   for (int i = 0; prefixes[i]; i++)
     if (!strncmp(n, prefixes[i], strlen(prefixes[i]))) return 1;

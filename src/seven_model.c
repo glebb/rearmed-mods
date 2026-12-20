@@ -37,7 +37,7 @@ int seven_rank_of(int instrument, int n, int slot) {
 // ------------------------------------------------------------------------------------------------
 // Per-player counts
 // ------------------------------------------------------------------------------------------------
-static atomic_int g_guitar[SEVEN_PLAYERS] = {6, 6}, g_bass[SEVEN_PLAYERS] = {4, 4};
+static atomic_int g_guitar[SEVEN_PLAYERS] = {6, 6, 6, 6}, g_bass[SEVEN_PLAYERS] = {4, 4, 4, 4};
 
 int seven_desired_guitar(int p) { return p >= 0 && p < SEVEN_PLAYERS ? atomic_load(&g_guitar[p]) : 6; }
 int seven_desired_bass(int p) { return p >= 0 && p < SEVEN_PLAYERS ? atomic_load(&g_bass[p]) : SEVEN_BASS_STOCK; }

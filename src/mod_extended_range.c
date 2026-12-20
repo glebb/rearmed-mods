@@ -30,6 +30,7 @@
 #include <unistd.h>
 
 #include "rsmods.h"
+#include "song_plan.h"
 #include "rsmods_tuning.h"
 
 #define MAX_ARRANGEMENTS 16
@@ -262,6 +263,7 @@ static int before_rtpc(rc_ctx *c, void *user) {
   OV_ARGS(a, c);
   const char *name = OV_PTR(a, const char);
   if (!name) return 0;
+  if (song_plan_other_player(name)) return 0;  // another player's tone
   if (!strncmp(name, "Bass_", 5)) {
     atomic_store(&g_batch_bass, 1);
   } else if (!strcmp(name, "P1_NoiseFloor")) {

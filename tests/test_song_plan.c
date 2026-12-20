@@ -7,6 +7,14 @@
 #include "check.h"
 
 int main(void) {
+  // the knobs of Player 1's tone, not of another player's (Player 2's "_01", RS Re-ARMed's players 3 and 4's "_02", "_03")
+  CHECK(song_plan_is_gear("Amp_GB38_Gain") && song_plan_is_gear("Bass_Amp_X_Gain") &&
+        song_plan_is_gear("Meter_Tone_Balance_Return"));
+  CHECK(!song_plan_is_gear("Amp_GB38_Gain_01") && !song_plan_is_gear("Rack_StudioEQ_100_02") &&
+        !song_plan_is_gear("Meter_Tone_Balance_Return_03") && !song_plan_is_gear("P1_NoiseFloor"));
+  CHECK(song_plan_other_player("Bass_Amp_X_Gain_01") && song_plan_other_player("Pedal_Y_Mix_03"));
+  CHECK(!song_plan_other_player("Pedal_Y_Mix_04") && !song_plan_other_player("Pedal_EQ_100") &&
+        !song_plan_other_player("_01") && !song_plan_other_player("Rack_StudioEQ_1600"));
   static const char manifest[] =
       "{\"Entries\": {\"0A\": {\"Attributes\": {\"ArrangementName\": \"Lead\", \"MaxPhraseDifficulty\": 22,\n"
       " \"Phrases\": [{\"MaxDifficulty\": 0, \"Name\": \"default\"}], \"Tone_A\": \"song_clean\", \"Tone_B\": \"Song_Dist\",\n"

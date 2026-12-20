@@ -104,6 +104,14 @@ int main(void) {
   CHECK(seven_rebuild_target(SEVEN_ROLE_SONG, 0, 6, 6, 0, 0) == 0);
   CHECK(seven_rebuild_target(SEVEN_ROLE_SONG, 0, 7, 6, 1, 0) == 0);
   CHECK(seven_rebuild_target(SEVEN_ROLE_SONG, 2, 7, 6, 0, 0) == 0);
+  // RS Re-ARMed's third and fourth player: their count is kept, never rebuilt; their loads are theirs
+  CHECK(seven_player_later(2) && seven_player_later(3) && !seven_player_later(1) && !seven_player_later(4));
+  CHECK(!seven_player_later((unsigned)-1));
+  CHECK(seven_rebuild_target(SEVEN_ROLE_SONG, 3, 7, 6, 0, 0) == 0);
+  CHECK(seven_load_player(-1, 0) == 0 && seven_load_player(-1, 1) == 1);   // the game's two, or no Players
+  CHECK(seven_load_player(2, 1) == 2 && seven_load_player(3, 1) == 3);    // the Mac: a copy's player 1 is theirs
+  CHECK(seven_load_player(-1, 3) == 3 && seven_load_player(-1, 7) == 1);  // Learn & Play's own number; nonsense: 1
+  CHECK(seven_load_player(1, 0) == 0 && seven_load_player(5, 0) == 0);    // only 2 and 3 are RS Re-ARMed's word
   CHECK(seven_rebuild_target(SEVEN_ROLE_TUNER, 0, 7, 6, 0, 1) == 0);   // a song runs
   CHECK(seven_rebuild_target(SEVEN_ROLE_TUNER, 0, 7, 6, 0, 0) == 7);
   CHECK(seven_rebuild_target(SEVEN_ROLE_MODE, 0, 6, 8, 0, 0) == 6);    // a mode entry: back to stock

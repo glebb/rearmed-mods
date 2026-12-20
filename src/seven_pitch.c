@@ -137,28 +137,30 @@ static int tail_entry(const uint8_t *tuning, unsigned s, int16_t *out) {
 // --- the song's strings per object ------------------------------------------------------------------------------
 // The last SetTuning with more than six entries of a matcher or detection (a 7/8-string song): a re-apply of the
 // profile's six strings keeps its strings 6/7. And the count a song widened a detection to (seven_s4), which the
-// SetTuning song setup runs after it keeps. Game thread; a few objects (rs7string: 4 each).
+// SetTuning song setup runs after it keeps. Game thread; a few objects (rs7string: 4 each; a matcher and a
+// detection a player, and with RS Re-ARMed's Players up to four players).
+#define SONG_OBJECTS 8
 static struct {
   const void *obj;
   size_t n;
-} g_song[4];
+} g_song[SONG_OBJECTS];
 static struct {
   const void *det;
   unsigned count;
-} g_count[4];
+} g_count[SONG_OBJECTS];
 
 static void forget_song(const void *obj) {
-  for (int i = 0; i < 4; i++)
+  for (int i = 0; i < SONG_OBJECTS; i++)
     if (g_song[i].obj == obj) g_song[i].obj = NULL, g_song[i].n = 0;
 }
 
 // t = the new vector's first eight entries (n of them); tail = the object's tail before. Returns the entries kept.
 static size_t keep_song(const void *obj, const int16_t *tail, int16_t t[8], size_t n, int apply) {
   int r = -1;
-  for (int i = 0; i < 4 && r < 0; i++)
+  for (int i = 0; i < SONG_OBJECTS && r < 0; i++)
     if (g_song[i].obj == obj) r = i;
   if (n > 6) {  // a song with more strings: remembered
-    for (int i = 0; i < 4 && r < 0; i++)
+    for (int i = 0; i < SONG_OBJECTS && r < 0; i++)
       if (!g_song[i].obj) r = i;
     if (r < 0) r = 0;
     g_song[r].obj = obj;
@@ -174,14 +176,14 @@ static size_t keep_song(const void *obj, const int16_t *tail, int16_t t[8], size
 }
 
 static void set_song_count(const void *det, unsigned count) {
-  for (int i = 0; i < 4; i++)
+  for (int i = 0; i < SONG_OBJECTS; i++)
     if (g_count[i].det == det) {
       g_count[i].det = count ? det : NULL;
       g_count[i].count = count;
       return;
     }
   if (!count) return;
-  for (int i = 0; i < 4; i++)
+  for (int i = 0; i < SONG_OBJECTS; i++)
     if (!g_count[i].det) {
       g_count[i].det = det;
       g_count[i].count = count;
@@ -192,7 +194,7 @@ static void set_song_count(const void *det, unsigned count) {
 }
 
 static unsigned song_count(const void *det) {
-  for (int i = 0; i < 4; i++)
+  for (int i = 0; i < SONG_OBJECTS; i++)
     if (det && g_count[i].det == det) return g_count[i].count;
   return 0;
 }

@@ -13,7 +13,8 @@
 // Then the game opens those. On the Mac RS Re-ARMed's hook asks for PatchUpdate/<name> through the hook point; in
 // Learn & Play its override opens the overlay itself and the hook sees the name: the library takes either. With both
 // mods off, or nothing to change, the game opens its own as before. A change takes effect at the next start, as the
-// game reads the files once.
+// game reads the files once. With RS Re-ARMed's third and fourth player on, the game's cache7.7z is the overlay's
+// players/cache7.7z, which the Mac's hook asks for by that name: the library's is made from that one then.
 //
 // How the game gets them differs. On the Mac the hook opens rearmed-mods/<name> (the game's file system finds a path
 // relative to the game folder on disk) and gives the game that stream, or lets the game open its own when that fails.
@@ -87,6 +88,14 @@ static int overlay_on(void) {
   const char *v = getenv("RS_MODS_OVERLAY");
   return !(v && (v[0] == '0' || v[0] == 'n' || v[0] == 'N' || v[0] == 'f' || v[0] == 'F'));
 }
+
+// RS Re-ARMed's third and fourth player (RS_MODS_PLAYERS 3 or 4, as it reads it): the game's cache7.7z is then the
+// overlay's players/cache7.7z when it has one, with those players' menu pages and the tone manager's four nodes
+static int players_on(void) {
+  const char *v = getenv("RS_MODS_PLAYERS");
+  return v && (v[0] == '3' || v[0] == '4') && !v[1];
+}
+#define PLAYERS_DIR "players/"
 
 static uint8_t *read_file(const char *path, size_t *n) {
   FILE *f = fopen(path, "rb");
@@ -225,7 +234,12 @@ static int open_source(source *src, const char *name) {
   size_t n = 0;
   char why[128] = "";
   src->from = "Update/patcharchives.psarc";
-  if (!overlay_on() || !(src->data = archive_from(src->from, name, &n)))
+  if (overlay_on() && players_on() && !strcasecmp(name, "cache7.7z")) {
+    // cache4.7z, the localization, isn't in players/: the overlay's own is the game's
+    src->data = archive_from(src->from, PLAYERS_DIR "cache7.7z", &n);
+    if (src->data) src->from = "Update/patcharchives.psarc, " PLAYERS_DIR;
+  }
+  if (!src->data && (!overlay_on() || !(src->data = archive_from(src->from, name, &n))))
     src->data = archive_from(src->from = "cache.psarc", name, &n);
   if (src->data && (src->z = rsm_7z_open(src->data, n, why, sizeof why))) return 1;
   rsm_log("%s: can't be read from %s (%s): the game's own is used", name, src->from, src->data ? why : "not there");
@@ -375,6 +389,10 @@ static int before_open(rc_ctx *c, void *user) {
   const char *path = OV_PTR(a, const char);
   if (!out || !path) return 0;
   if (!strncasecmp(path, "patchupdate/", 12)) path += 12;
+  // the Mac: RS Re-ARMed's hook asks for the players' copy first, which the library's was made from
+  if (players_on() && !strncasecmp(path, PLAYERS_DIR, sizeof PLAYERS_DIR - 1) &&
+      !strcasecmp(path + sizeof PLAYERS_DIR - 1, "cache7.7z"))
+    path += sizeof PLAYERS_DIR - 1;
   int which = -1;
   for (int i = 0; i < NARCHIVES; i++)
     if (!strcasecmp(path, g_archives[i].name)) which = i;

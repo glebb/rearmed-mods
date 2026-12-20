@@ -58,7 +58,8 @@ int64_t rc_off(const char *name);
 uint64_t rc_addr(const char *name);  // unslid; the host address is RC_A(rc_addr(...))
 // Calls the game function `name` with integer arguments by its convention; a guest pointer may be given as
 // a host pointer. Returns eax / rax, as the guest has it (rc_mod.h: RC_HOST). 0 with a log line for a name
-// this target doesn't have, or a `custom` function.
+// this target doesn't have, or a `custom` function whose prototype doesn't name its registers; with them named
+// (rc_target_customs) the arguments are the prototype's, in its order, which is the Mac's.
 uint64_t rc_call_name(const char *name, const uint64_t *ints, int nint);
 // The same with floats among the arguments: bit k of `floats` says args[k] is a float's bits, which go where this
 // target's convention has them (xmm, or a word on the stack in its place).
@@ -68,7 +69,6 @@ uint64_t rc_call_name_f(const char *name, const uint64_t *args, int nargs, uint3
 // `mask`, the others are left as they are; args are the stack's words, the first on top (the function pops them, or
 // not, as its code says). A guest pointer may be given as a host pointer. Returns eax. 0 with a log line for a name
 // this target doesn't have, and on a 64-bit guest (whose functions take the SysV registers: rc_call_name).
-// RS Re-ARMed 1.22.0 and later: a mod that may run on an older one looks it up (dlsym).
 uint64_t rc_call_name_regs(const char *name, const uint64_t *args, int nargs, const uint64_t regs[8], uint32_t mask);
 // Memory the game can be given, never freed: a string or a result of a call into it. A mod's own memory is out of
 // a 32-bit guest's reach. A host pointer; 0 when there is none.
@@ -114,9 +114,19 @@ typedef struct {
   int64_t value;
   int cc;
 } rc_target_value;
+// rc_target.c's table of the `custom` functions a call by name can make, sorted by name: where each argument of the
+// prototype goes, the word above the return address, ~register (x86 encoding), or RC_CUSTOM_FOLDED for one the code
+// here doesn't take (`int force=0`).
+#define RC_CUSTOM_FOLDED 127
+typedef struct {
+  const char *name;
+  int8_t nargs;
+  int8_t at[RC_HOOK_MAXARGS];
+} rc_target_custom;
 
 // A point of the target's table that has no function in this game, run by the platform layer instead (Learn &
-// Play's input_sink and set_app_focus, win32_input.c). 0 when the layer has taken the hooks.
+// Play's input_sink and set_app_focus, win32_input.c, and si_io, audio/wa_engine.h). 0 when the layer has taken the
+// hooks.
 int rc_hook_add_seam(const char *name, rc_hook_pre_fn pre, rc_hook_post_fn post, void *user);
 // A call to such a point, as rc_call_name would make it (Learn & Play: input_sink feeds the input layer). 0 when
 // the layer has it.

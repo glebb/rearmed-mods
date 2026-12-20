@@ -7,7 +7,7 @@
 #define RS_SEVEN_MODEL_H
 #include <stdint.h>
 
-enum { SEVEN_PLAYERS = 2 };
+enum { SEVEN_PLAYERS = 4 };  // two, and RS Re-ARMed's third and fourth player (Players)
 enum seven_instrument { SEVEN_GUITAR = 0, SEVEN_BASS = 1 };  // the native header's / the STRS block's instrument
 #define SEVEN_BASS_STOCK 4
 #define SEVEN_GUITAR_MAX 8

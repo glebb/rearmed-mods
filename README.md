@@ -22,6 +22,7 @@ not made or endorsed by the RSMods team, and not affiliated with Ubisoft. Rocksm
 - [Install](#install)
 - [Settings](#settings)
 - [Mods](#mods)
+- [With three or four players](#with-three-or-four-players)
 - [Not on macOS yet](#not-on-macos-yet)
 - [Built into RS Re-ARMed](#built-into-rs-re-armed)
 - [How it works](#how-it-works)
@@ -49,6 +50,8 @@ not made or endorsed by the RSMods team, and not affiliated with Ubisoft. Rocksm
   released with this library. That RS Re-ARMed moved the
   added strings' lines into a group of their own (`seven_line`), so rearmed-mods 0.18.0 and older lose those lines
   on it: update both together.
+- A third and a fourth player (RS Re-ARMed's **Players**) need the RS Re-ARMed after 1.23.0 for Seven-String's
+  count per player; with an older one the mods are as they were ([With three or four players](#with-three-or-four-players)).
 - Pitch Shifter needs RS Re-ARMed's hook point on the guitar input: the Mac edition has it, Learn & Play from the RS
   Re-ARMed after 1.17.1. With an older one it stays off in Learn & Play.
 - Song Stems needs RS Re-ARMed 1.12.0, for its hook point on the audio the game decodes, and macOS 15 or later for
@@ -700,6 +703,35 @@ What each mod does, its settings, and how it differs from RSMods on Windows.
 
 The hiding mods (loft, headstock, skyline, lyrics, frets, inlays, lane markers) find what they hide in the game's
 memory after each scene loads. It takes a second or two after a song starts.
+
+## With three or four players
+
+RS Re-ARMed's **Players** setting (3 or 4) adds a third and a fourth player to Multiplayer's Play a Song and Nonstop
+Play. The mods are made for two; this is what they do with more:
+
+- **Remove Skyline** takes the skyline off in a Multiplayer song too (with `ToggleSkylineWhen = song`), with any
+  number of players.
+- **Seven-String Guitar** builds each player's guitar or bass with their own chart's count. For players 1 and 2 only:
+  Tone_E to Tone_Z, the low B's bend hold, the tuner's peg colours, and an extended bass's low B and high C in their
+  own colours. Strings 7 and 8 may have no colour for a third or fourth player whose colour-blind setting is neither
+  Player 1's nor Player 2's.
+- **Custom Tunings** and **Default Tones** keep the players' menu pages and tones: their archive is made from RS
+  Re-ARMed's copy for four players.
+- **Tone Host** and **Extended Range** go by Player 1's tone alone, not the other players'.
+- **Player 1 only, and in a Multiplayer song only in its pause menu:** Show Current Note, Show Current Accuracy,
+  Nashville Numbers, Song Timer, Camera Director. A Multiplayer song is a stage of its own, which these leave alone
+  with two players too.
+- **Players 1 and 2 only:** the volume and mute keys, Prevent Buggy Tones.
+- **The last arrangement loaded:** Tone Host's song plan, Pitch Shifter Auto and Nashville Numbers follow it, as with
+  two players.
+- **The results of players 3 and 4** (their own page after the song): no score screenshot, and a loop is cleared and
+  the speed reset there.
+- **Nonstop Play's timer** set under 9 seconds hides the later players' numbers between songs.
+- **Backup Profile** doesn't copy RS Re-ARMed's `players.txt`, which keeps what players 3 and 4 chose and their songs'
+  statistics.
+- **Pitch Shifter** shifts every player's input by the same amount.
+
+The other mods don't depend on how many play.
 
 ## Not on macOS yet
 
