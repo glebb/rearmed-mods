@@ -4,7 +4,9 @@ A case's checks are built for the edition and the charts it gets (build_checks(c
 that prints it. scope "case": the case's own lines; "session": the game's whole log so far (lines printed at the
 start or at the DLC mounting, such as a native package accepted).
 """
+import os
 import re
+import shutil
 
 import gt_log as L
 import gt_routes as R
@@ -470,6 +472,55 @@ def checks_low_bass(ctx):
         C("companion: the bass arrangement", r"(?i)^selected arrangement \S*bass", source="companion",
           src="rs-mac-companion native/rscompanion.c:1296"),
         note_heard(23), note_heard(21)]
+
+
+def scan_line():
+    return r"^\[rsmods\] enumeration: started \(the songs in dlc changed\)"
+
+
+def r_song_scan(ctx):
+    """Force ReEnumeration, automatic (every second): at the main menu the stock custom song is copied into
+    dlc/gametest (empty at the start), scanned and played; then written again under the same name, and removed, each
+    scanned again."""
+    d = ctx.d
+    ch = ctx.chart("stock_cdlc")
+    src = ch["files"][OWN_FORM[ctx.edition]]
+    dst = os.path.join(ctx.s.inst.dlc, os.path.basename(src))
+    R.main_menu_ready(d)
+    d.hold(5.0)  # the settings read again (once a second) and the watcher's first look at dlc
+    shutil.copyfile(src, dst)
+    d.note("copied %s into dlc" % os.path.basename(dst))
+    ctx.until(["a scan after the song was added", "the songs mounted again"], 30)
+    R.learn_song(d, ch["key"], ch["search"], tuner=lambda d: ctx.snap("tuner"))
+    ctx.until(["the song plays"], 20)
+    ctx.snap("highway")
+    R.exit_song(d)
+    R.home(d)
+    d.hold(2.0)
+    shutil.copyfile(src, dst + ".part")  # written again under the same name, as a copy that replaces it does
+    os.replace(dst + ".part", dst)
+    d.note("wrote %s again" % os.path.basename(dst))
+    ctx.until(["a scan after it was written again"], 30)
+    d.hold(2.0)
+    os.remove(dst)
+    d.note("removed %s" % os.path.basename(dst))
+    ctx.until(["a scan after it was removed"], 30)
+    d.hold(5.0)  # no more scans with nothing changed
+
+
+def checks_song_scan(ctx):
+    ch = ctx.chart("stock_cdlc")
+    src = "rearmed-mods src/mod_enumeration.c (enumerate)"
+    return playing_checks(ch["key"]) + [
+        C("a scan after the song was added", scan_line(), src=src),
+        C("the songs mounted again", L.DLC_MOUNTED.pattern, src="rs-rearmed tools/ws7/recomp/overrides/mods/"
+          "mods_shared.c:583,586"),
+        C("a scan after it was written again", scan_line(), min=2, src=src),
+        C("a scan after it was removed", scan_line(), min=3, src=src),
+        C("the songs mounted again after each scan", L.DLC_MOUNTED.pattern, min=3,
+          src="rs-rearmed tools/ws7/recomp/overrides/mods/mods_shared.c:583,586"),
+        C("no scan with nothing changed (three in all)", scan_line(), min=3, max=3, src=src),
+    ]
 
 
 def r_score_attack(ctx):
@@ -941,6 +992,10 @@ CASES = [
     Case("low_bass", ["regression"], "the stock song's 4-string Bass with Seven-String off: the detection hears "
          "from F#0, the test input's B0 (23) and A0 (21) heard", route=r_low_bass, checks=checks_low_bass,
          start_ini={("Toggle Switches", "SevenString"): "off"}, needs=("fake_input",)),
+    Case("song_scan", ["regression"], "Force ReEnumeration, automatic: the stock custom song copied into dlc at the "
+         "main menu is scanned and played; written again and removed, each scanned again", route=r_song_scan,
+         checks=checks_song_scan, ini={("Toggle Switches", "ForceReEnumeration"): "automatic",
+                                       ("Mod Settings", "CheckForNewSongsInterval"): "1000"}),
     Case("score_attack", ["regression"], "Score Attack (the song page's last entry), EASY, Skip Tuner, play, exit",
          route=r_score_attack, checks=checks_score_attack),
     Case("guitarcade", ["regression"], "Guitarcade, a game, Skip Tuner (the built-in fix)", route=r_guitarcade,
