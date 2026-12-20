@@ -193,6 +193,13 @@ What each mod does, its settings, and how it differs from RSMods on Windows.
   * No previews while you browse the song lists.
   * `SongPreviews`
 
+* **Extended Note Detection** (always on)
+  * The game ignores notes below C1, so the lowest string of a bass in B standard or lower is never heard. The limit is
+    F#0 instead, as in RSMods 2.0. No setting. Needs RS Re-ARMed 1.21.0.
+  * With Seven-String Guitar on, the limit follows each song's lowest string instead, down to the same F#0.
+  * Checked in the game with a recorded test input on both editions, not yet with a real bass: a stock bass song now
+    hears B0 and A0.
+
 * **Autoload Last Used Profile**
   * At startup the game goes straight into the profile at the top of the list (the last used one), or the one named in
     `ProfileToLoad`.

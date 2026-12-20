@@ -690,8 +690,8 @@ class TestSettingsAndPlan(unittest.TestCase):
         reg = {c.name for c in C.select("regression")}
         self.assertTrue({"score_attack", "guitarcade", "tools", "song_lists", "mods"} <= reg)
         self.assertFalse({"score_attack", "guitarcade"} & set(smoke))
-        # one game start for every case that needs no start-time setting of its own
-        self.assertTrue(all(not c.start_ini and not c.env for c in C.CASES))
+        # one game start for every case but low_bass, which needs Seven-String off from the start
+        self.assertEqual([c.name for c in C.CASES if c.start_ini or c.env], ["low_bass"])
         self.assertEqual(len(C.select("all")), len(C.CASES))
 
     def test_charts_from_fixtures_json(self):

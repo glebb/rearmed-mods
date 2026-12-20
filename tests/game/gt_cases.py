@@ -452,6 +452,26 @@ def checks_bass(ctx):
           src="rs-mac-companion native/rscompanion.c:1296")] + heard_checks()
 
 
+def r_low_bass(ctx):
+    """The stock song's 4-string Bass with Seven-String off, played until the game hears the test input's B0 and A0."""
+    song_route(stock_key, stock_search, hold=40, arrangement=lambda c: R.pick_bass)(ctx)
+
+
+def checks_low_bass(ctx):
+    """Extended Note Detection (mod_low_notes.c, always on): with Seven-String off the detection's lowest note goes
+    from C1 (24) to F#0 (18) at its reset, so the test input's B0 (23) and A0 (21) are heard in a stock E standard
+    bass song."""
+    k = stock_key(ctx)
+    return playing_checks(k) + test_input_checks() + [
+        C("Seven-String off", r"^\[rsmods\] seven-string: on", forbid=True,
+          src="rearmed-mods src/mod_seven_string.c:127,129").at("session"),
+        C("the detection hears from F#0", r"^\[rsmods\] low notes: detection 0x[0-9a-f]+ hears from MIDI 18 \(was 24\)",
+          src="rearmed-mods src/mod_low_notes.c:24").at("session"),
+        C("companion: the bass arrangement", r"(?i)^selected arrangement \S*bass", source="companion",
+          src="rs-mac-companion native/rscompanion.c:1296"),
+        note_heard(23), note_heard(21)]
+
+
 def r_score_attack(ctx):
     """The song's page, Score Attack (its last entry), EASY, Skip Tuner, play, pause, EXIT SONG (the second entry of
     Score Attack's pause menu), out."""
@@ -918,6 +938,9 @@ CASES = [
     Case("coop", ["regression", "extended"], "Multiplayer with the co-op pair on the test input's channels 1 and 2: "
          "P1 7-string Lead, P2 5-string Bass, the split screen, pause, exit", route=r_coop, checks=checks_coop,
          charts=("nickelback",), needs=("fake_input", "two_profiles"), timeout=420),
+    Case("low_bass", ["regression"], "the stock song's 4-string Bass with Seven-String off: the detection hears "
+         "from F#0, the test input's B0 (23) and A0 (21) heard", route=r_low_bass, checks=checks_low_bass,
+         start_ini={("Toggle Switches", "SevenString"): "off"}, needs=("fake_input",)),
     Case("score_attack", ["regression"], "Score Attack (the song page's last entry), EASY, Skip Tuner, play, exit",
          route=r_score_attack, checks=checks_score_attack),
     Case("guitarcade", ["regression"], "Guitarcade, a game, Skip Tuner (the built-in fix)", route=r_guitarcade,
