@@ -66,7 +66,7 @@ $cc "$here/tests/test_discord.c" "$here/src/discord_ipc.c" -o "$out/test_discord
 $cc "$here/tests/test_song_plan.c" "$here/src/song_plan.c" -o "$out/test_song_plan"
 $cc "$here/tests/test_fifo_writer.c" -o "$out/test_fifo_writer"
 $cc "$here/tests/test_dlc_watch.c" -o "$out/test_dlc_watch"
-$cc "$here/tests/test_low_notes.c" -o "$out/test_low_notes"
+$cc -rdynamic "$here/tests/test_low_notes.c" -o "$out/test_low_notes"  # its stubs found by dlsym, as the game's own names are (linux/build.sh)
 $cc "$here/tests/test_seven_grid_math.c" -lm -o "$out/test_seven_grid_math"
 $cc "$here/tests/test_seven_barre.c" -o "$out/test_seven_barre"
 $cc "$here/tests/test_seven_chmatch.c" -o "$out/test_seven_chmatch"
