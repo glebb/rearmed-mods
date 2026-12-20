@@ -45,7 +45,7 @@ static const char DEFAULT_INI[] =
     "; Enter the last used profile (the top of the list) at startup, or the one named in ProfileToLoad\n"
     "ForceProfileLoad = off\n"
     "ProfileToLoad = \n"
-    "; Look for new songs without a restart: off, manual (the key) or automatic (when files in dlc/ change)\n"
+    "; Look for new songs without a restart: off, manual (the key) or automatic (when the songs in dlc/ change)\n"
     "ForceReEnumeration = off\n"
 #ifdef __linux__
     "; Save the score screens as PNGs in your Pictures folder, under RS Re-ARMed (8 s after they open)\n"

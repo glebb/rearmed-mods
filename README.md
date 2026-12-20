@@ -209,8 +209,10 @@ What each mod does, its settings, and how it differs from RSMods on Windows.
     times as the profile is down the list, then Enter. A name that isn't there enters nothing, as in RSMods.
 
 * **Force ReEnumeration**
-  * The game finds songs you added without a restart: with the key (`manual`) or automatically when the number of
-    files under `dlc/` changes (`automatic`, checked every `CheckForNewSongsInterval` ms).
+  * The game finds songs you added without a restart: with the key (`manual`) or automatically when the songs
+    under `dlc/` change (`automatic`, checked every `CheckForNewSongsInterval` ms): one added, removed, renamed or
+    written again. It waits until they have stayed the same for two seconds, so a song still being copied isn't looked
+    at half done.
   * `ForceReEnumeration` (off / manual / automatic), `[Mod Settings] CheckForNewSongsInterval` (5000),
     `[Keybinds] ForceReEnumerationKey` (F)
   * Different: RSMods' "Enumerate" entry in the main menu is not a mod here: [RS Re-ARMed has it](#built-into-rs-re-armed).

@@ -185,7 +185,7 @@ private struct EnumerationSettings: View {
         Picker("", selection: Binding(get: { store.enumerationMode },
                                       set: { store.enumerationMode = $0 })) {
             Text("Manually, with the Force ReEnumeration key").tag("manual")
-            Text("Automatically, when songs are added to dlc").tag("automatic")
+            Text("Automatically, when the songs in dlc change").tag("automatic")
         }
         .pickerStyle(.radioGroup)
         .labelsHidden()

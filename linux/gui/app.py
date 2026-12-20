@@ -893,7 +893,7 @@ class App(Gtk.Window):
             self.store.enumeration_mode = mode
             every.set_sensitive(mode == "automatic")
         return [self.when_picker(None, [("manual", "Manually, with the Force ReEnumeration key"),
-                                        ("automatic", "Automatically, when songs are added to dlc")],
+                                        ("automatic", "Automatically, when the songs in dlc change")],
                                  get=lambda: self.store.enumeration_mode, put=put), every]
 
     def settings_ForceProfileLoad(self):
