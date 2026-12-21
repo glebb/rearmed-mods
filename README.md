@@ -103,7 +103,8 @@ Profile, which is on as in RSMods.
 The AppImage is Re-ARMed Mods as the Mac has it, in GTK: the same pages, mods, settings and keys, and the same switch
 between the Mac game's and Learn & Play's settings. It carries the library and copies it into RS Re-ARMed's Linux home,
 `~/.local/share/rs-rearmed/mods/`, and `learn-play/mods/` if Learn & Play is installed, which the game loads at startup;
-a newer AppImage offers **Update Mods**, and **Remove Mods** takes the library out again. `--menu`
+a newer AppImage offers **Update Mods**, and **Remove Mods** takes the library out again. If you add the other game to
+RS Re-ARMed later, open the app again and click **Install Mods**. `--menu`
 (`./Re-ARMed_Mods-<version>-x86_64.AppImage --menu`) adds the app to the desktop's applications menu, with a copy of the
 AppImage kept in `~/.local/share/rearmed-mods/`, so the download can go; `--no-menu` takes out the entry, the kept copy
 and its icon. The game creates `RSMods.ini` in `~/.local/share/rs-rearmed/game/` (`learn-play/game/` for Learn & Play)

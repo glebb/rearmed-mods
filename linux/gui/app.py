@@ -252,6 +252,9 @@ class App(Gtk.Window):
             bar.pack_end(b, False, False, 0)
         if state == library_module.NOT_INSTALLED:
             button("Install Mods", lib.install, True)
+        elif state == library_module.MISSING:
+            button("Remove", lib.uninstall)
+            button("Install Mods", lib.install, True)
         elif state == library_module.UPDATE_AVAILABLE:
             button("Remove", lib.uninstall)
             button("Update Mods", lib.install, True)

@@ -34,9 +34,11 @@ def other_machine(path):
     return (built, here) if built and here and built != here else None
 
 
-# The states, as the Mac app's, and OTHER_MACHINE (other_machine): (name, version or None)
-NO_REARMED, NOT_INSTALLED, INSTALLED, UPDATE_AVAILABLE, NEWER_INSTALLED, NO_BUNDLED, OTHER_MACHINE = (
-    "noRearmed", "notInstalled", "installed", "updateAvailable", "newerInstalled", "noBundledLibrary", "otherMachine")
+# The states, as the Mac app's: (name, version or None). Two are not the Mac app's: OTHER_MACHINE (other_machine), and
+# MISSING, one game with the library and the other without, which is an update to the Mac app.
+NO_REARMED, NOT_INSTALLED, MISSING, INSTALLED, UPDATE_AVAILABLE, NEWER_INSTALLED, NO_BUNDLED, OTHER_MACHINE = (
+    "noRearmed", "notInstalled", "missing", "installed", "updateAvailable", "newerInstalled", "noBundledLibrary",
+    "otherMachine")
 
 
 def carried():
@@ -86,6 +88,10 @@ def game_running():
     return False
 
 
+def edition_name(edition):
+    return "Learn & Play" if os.path.basename(edition) == "learn-play" else "the Mac game"
+
+
 class ModsLibrary:
     def __init__(self, bundled=None, game_is_running=game_running):
         self.bundled = bundled if bundled is not None else carried()
@@ -93,6 +99,7 @@ class ModsLibrary:
         self.state = (NOT_INSTALLED, None)
         self.message = None
         self.home = os.path.expanduser("~")
+        self.versions = {}  # the version in each edition's folder that has the library
 
     @property
     def bundled_version(self):
@@ -104,6 +111,11 @@ class ModsLibrary:
 
     def installed_path(self, edition=None):
         return os.path.join(edition or self.home, "mods", FILE_NAME)
+
+    def has_newer(self, edition):
+        """Whether the edition has a newer library than the app's, and one for this machine: the app leaves it alone."""
+        path = self.installed_path(edition)
+        return is_newer(version_of(path) or "", self.bundled_version) and not other_machine(path)
 
     def _set_home(self, game_folder):
         parent = os.path.dirname(os.path.abspath(game_folder))
@@ -123,16 +135,20 @@ class ModsLibrary:
         if other_machine(self.bundled):
             self.state = (OTHER_MACHINE, None)
             return
-        installed = [p for p in map(self.installed_path, editions) if os.path.isfile(p)]
-        if not installed:
+        self.versions = {e: version_of(self.installed_path(e)) or "unknown" for e in editions
+                         if os.path.isfile(self.installed_path(e))}
+        newer = [v for e, v in self.versions.items() if self.has_newer(e)]
+        # another library than the app's, but for a newer one, which install leaves in place
+        old = [v for e, v in self.versions.items()
+               if not self.has_newer(e) and not filecmp.cmp(self.installed_path(e), self.bundled, shallow=False)]
+        if not self.versions:
             self.state = (NOT_INSTALLED, None)
-        elif len(installed) == len(editions) and all(filecmp.cmp(p, self.bundled, shallow=False) for p in installed):
-            self.state = (INSTALLED, version)
+        elif len(self.versions) < len(editions):
+            self.state = (MISSING, None)
+        elif old:
+            self.state = (UPDATE_AVAILABLE, old[0])
         else:
-            versions = [version_of(p) or "unknown" for p in installed]
-            # never offered as an update, in any edition: it would put the older library over the newer
-            newer = [v for v in versions if is_newer(v, version)]
-            self.state = (NEWER_INSTALLED, newer[0]) if newer else (UPDATE_AVAILABLE, versions[0])
+            self.state = (NEWER_INSTALLED, newer[0]) if newer else (INSTALLED, version)
 
     def install(self, game_folder):
         self._set_home(game_folder)
@@ -147,6 +163,8 @@ class ModsLibrary:
         try:
             for edition in self.editions():
                 target = self.installed_path(edition)
+                if self.has_newer(edition):
+                    continue
                 os.makedirs(os.path.dirname(target), exist_ok=True)
                 # a new file renamed over the old one, never a loaded library overwritten in place
                 shutil.copyfile(self.bundled, target + ".new")
@@ -179,6 +197,8 @@ class ModsLibrary:
         if name == OTHER_MACHINE:
             return "This app is for %s PCs" % other_machine(self.bundled)[0][1]
         return {NO_REARMED: "RS Re-ARMed is not installed", NOT_INSTALLED: "The mods are not installed",
+                MISSING: "The mods are missing from %s"
+                % " and ".join(edition_name(e) for e in self.editions() if e not in self.versions),
                 INSTALLED: "Mods %s installed" % v, NEWER_INSTALLED: "Mods %s installed" % v,
                 UPDATE_AVAILABLE: "Mods update: %s" % (self.bundled_version or ""),
                 NO_BUNDLED: "This build of the app carries no mods library"}[name]
@@ -192,12 +212,25 @@ class ModsLibrary:
         return {NO_REARMED: "Install RS Re-ARMed first; the mods run in it. (Or choose its game folder below.)",
                 NOT_INSTALLED: "Install them into RS Re-ARMed's mods folder%s. The settings below work either way."
                 % ("s" if len(self.editions()) > 1 else ""),
+                MISSING: self._missing_detail(),
                 INSTALLED: "RS Re-ARMed loads them at startup. Settings take effect while the game runs.",
                 NEWER_INSTALLED: "That's newer than this app's %s, so the app leaves it in place." % (self.bundled_version or ""),
                 UPDATE_AVAILABLE: "Installed: %s. Update to this app's version." % v,
                 NO_BUNDLED: "Build the library with linux/build.sh, then open this app again."}[name]
 
+    def _missing_detail(self):
+        """What Install Mods does while one game has the library and the other has none."""
+        ours = self.bundled_version or ""
+        text = "Install version %s there" % ours
+        for edition, v in self.versions.items():
+            if self.has_newer(edition):
+                return "%s. %s keeps its newer %s." % (text, edition_name(edition).replace("the", "The"), v)
+            if v != ours:
+                return "%s, and update %s from %s." % (text, edition_name(edition), v)
+        return text + " too."
+
     def kind(self):
         """"good", "action" or "warning": the bar's icon and colour."""
         name = self.state[0]
-        return "good" if name in (INSTALLED, NEWER_INSTALLED) else "action" if name in (NOT_INSTALLED, UPDATE_AVAILABLE) else "warning"
+        return "good" if name in (INSTALLED, NEWER_INSTALLED) else "action" if name in (
+            NOT_INSTALLED, MISSING, UPDATE_AVAILABLE) else "warning"

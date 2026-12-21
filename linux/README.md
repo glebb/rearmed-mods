@@ -79,9 +79,10 @@ Swift source, and which mods have settings, and the small print under them, to `
 Mac app and not here fails a test. The settings themselves (keys, ranges, choices) are written in `gui/app.py` as in
 `ModSettings.swift`, and no test compares them. The Mac app's own tests of the settings file, the store, the library
 and the backups run on the Linux modules too. What differs: the Mac game's edition is named **Mac game** on the switch
-(the Mac's says Mac), and with Learn & Play alone the app opens on Learn & Play's folder, without the switch; a mod Linux
-has not got (below) keeps its switch, so that one left on in a file from a Mac can be turned off, says so in its row, and
-shows no settings.
+(the Mac's says Mac), and with Learn & Play alone the app opens on Learn & Play's folder, without the switch; where one
+game has the mods and the other hasn't, the bar at the top names the one without, and Install Mods never replaces a newer
+library (the Mac's calls the first an update, or shows the newer version alone); a mod Linux has not got (below) keeps
+its switch, so that one left on in a file from a Mac can be turned off, says so in its row, and shows no settings.
 
 ## What is here
 

@@ -557,15 +557,47 @@ class TheLibrary(Folders):
             self.assertEqual(lib.state, (library.OTHER_MACHINE, None))
             self.assertEqual((lib.title(), lib.detail(), lib.message, lib.kind()), texts + (None, "warning"))
             self.assertTrue(filecmp.cmp(self.lp_installed(), right, shallow=False))  # the one that works stays
+        shutil.copy(built_for(0xB7, "newer.so", "0.8.0"), self.lp_installed())  # (a home copied from the other machine)
+        lib = library.ModsLibrary(x86_64, lambda: False)
+        lib.refresh(self.lp_game)
+        self.assertEqual(lib.state, (library.UPDATE_AVAILABLE, "0.8.0"))  # newer, but the game can't load it
+        lib.install(self.lp_game)
+        self.assertTrue(filecmp.cmp(self.lp_installed(), x86_64, shallow=False))
         library.MACHINE = "arm64"  # (a Mac's name, where the tests run: neither of Linux's two)
         self.assertIsNone(library.other_machine(x86_64))
 
-    def test_an_edition_without_it_is_an_update(self):
+    def test_an_edition_without_it_is_named(self):
         lib = self.library()
         lib.install(self.game)
         os.remove(self.lp_installed())
         lib.refresh(self.game)
-        self.assertEqual(lib.state, (library.UPDATE_AVAILABLE, "0.7.0"))
+        self.assertEqual((lib.state, lib.kind()), ((library.MISSING, None), "action"))
+        self.assertEqual(lib.title(), "The mods are missing from Learn & Play")
+        self.assertEqual(lib.detail(), "Install version 0.7.0 there too.")
+        os.rename(self.installed(), self.lp_installed())
+        lib.refresh(self.lp_game)
+        self.assertEqual(lib.title(), "The mods are missing from the Mac game")
+        shutil.copy(self.tagged("0.6.0", "old.so"), self.lp_installed())
+        lib.refresh(self.game)
+        self.assertEqual(lib.detail(), "Install version 0.7.0 there, and update Learn & Play from 0.6.0.")
+        lib.install(self.game)
+        self.assertEqual(lib.state, (library.INSTALLED, "0.7.0"))
+
+    def test_an_edition_without_it_beside_a_newer_one(self):
+        lib = self.library()
+        lib.install(self.game)
+        os.remove(self.installed())
+        shutil.copy(self.tagged("0.10.0", "new.so"), self.lp_installed())
+        lib.refresh(self.game)
+        self.assertEqual(lib.title(), "The mods are missing from the Mac game")
+        self.assertEqual(lib.detail(), "Install version 0.7.0 there. Learn & Play keeps its newer 0.10.0.")
+        lib.install(self.game)
+        self.assertEqual((library.version_of(self.installed()), library.version_of(self.lp_installed())),
+                         ("0.7.0", "0.10.0"))
+        self.assertEqual(lib.state, (library.NEWER_INSTALLED, "0.10.0"))
+        os.rename(self.lp_installed(), self.installed())
+        lib.refresh(self.game)
+        self.assertEqual(lib.detail(), "Install version 0.7.0 there. The Mac game keeps its newer 0.10.0.")
 
     def test_an_older_library_is_an_update_and_a_newer_one_never(self):
         lib = self.library()
@@ -576,13 +608,16 @@ class TheLibrary(Folders):
         lib.refresh(self.game)
         self.assertEqual(lib.state, (library.UPDATE_AVAILABLE, "0.6.0"))
         self.assertEqual(lib.detail(), "Installed: 0.6.0. Update to this app's version.")
-        shutil.copy(self.tagged("0.10.0", "new.so"), self.lp_installed())  # in either edition
+        shutil.copy(self.tagged("0.7.0", "carried.so"), self.installed())  # the app's in one, an older one in the other
         lib.refresh(self.game)
-        self.assertEqual(lib.state, (library.NEWER_INSTALLED, "0.10.0"))
-        os.remove(self.installed())
-        lib.refresh(self.game)
-        self.assertEqual(lib.state, (library.NEWER_INSTALLED, "0.10.0"))  # and none in the other
+        self.assertEqual(lib.state, (library.UPDATE_AVAILABLE, "0.6.0"))
         shutil.copy(self.tagged("0.6.0", "old.so"), self.installed())
+        shutil.copy(self.tagged("0.10.0", "new.so"), self.lp_installed())  # an older one and a newer one
+        lib.refresh(self.game)
+        self.assertEqual(lib.state, (library.UPDATE_AVAILABLE, "0.6.0"))
+        lib.install(self.game)
+        self.assertEqual(library.version_of(self.lp_installed()), "0.10.0")
+        self.assertEqual(lib.state, (library.NEWER_INSTALLED, "0.10.0"))
         shutil.copy(self.tagged("0.6.0", "old.so"), self.lp_installed())
         shutil.copy(self.tagged("0.7.0", "other-build.so"), self.installed())  # the same version, another file
         lib.refresh(self.game)
@@ -1152,6 +1187,22 @@ class TheWindow(Folders):
         self.settle()
         self.assertEqual(st.game_folder, self.game)
         self.assertTrue(w.rows["Fretless"][1].get_active())
+
+    def test_the_bar_offers_the_mods_to_the_edition_without_them(self):
+        carried = os.path.join(self.tmp, "carried.so")
+        with open(carried, "wb") as f:
+            f.write(b"rearmed-mods-version:0.7.0\0")
+        w = self.window
+        w.library = library.ModsLibrary(carried, lambda: False)
+        w.library.install(self.game)
+        os.makedirs(os.path.join(self.home, "learn-play", "game"))
+        w.refresh_library()  # (as the window comes forward)
+        self.assertIn("The mods are missing from Learn & Play", self.labels(w.library_bar))
+        buttons = {b.get_label(): b for b in self.find(w.library_bar, self.Gtk.Button)}
+        self.assertEqual(set(buttons), {"Install Mods", "Remove"})
+        buttons["Install Mods"].clicked()
+        self.assertTrue(os.path.isfile(os.path.join(self.home, "learn-play", "mods", library.FILE_NAME)))
+        self.assertEqual([b.get_label() for b in self.find(w.library_bar, self.Gtk.Button)], ["Remove Mods"])
 
     def test_learn_play_alone_has_no_editions_switch(self):
         lp = os.path.join(self.home, "learn-play", "game")
