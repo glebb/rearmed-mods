@@ -27,12 +27,14 @@ for a in "$@"; do  # (in either order)
 done
 root=$(cd "$(dirname "$0")/.." && pwd)
 engine=${CONTAINER_ENGINE:-$(command -v podman >/dev/null 2>&1 && echo podman || echo docker)}
+# (localhost/ in the images' names: without it podman 3.4, Ubuntu 22.04's, asks for a registry instead of running the
+# image just built)
 case $arch in
 # An x86-64 container on any machine (podman or Docker on an Apple Silicon Mac emulates it).
-x86_64) image=rearmed-mods-linux-build platform=linux/amd64 out=build/linux ;;
+x86_64) image=localhost/rearmed-mods-linux-build platform=linux/amd64 out=build/linux ;;
 # An arm64 one for arm64's, whose build/linux and build/tests are build/linux-aarch64 and build/tests-aarch64 here, so
 # that the two builds are kept side by side
-aarch64) image=rearmed-mods-linux-build-arm64 platform=linux/arm64 out=build/linux-aarch64 ;;
+aarch64) image=localhost/rearmed-mods-linux-build-arm64 platform=linux/arm64 out=build/linux-aarch64 ;;
 esac
 host=$(uname -m)
 [ "$host" != arm64 ] || host=aarch64  # (a Mac's name for it, whose engine's Linux is arm64)
@@ -53,7 +55,9 @@ owner=$("$engine" run --rm --platform $platform --security-opt label=disable -v 
 as_caller=
 [ "$owner" = 0 ] || as_caller="--user $(id -u):$(id -g) -e HOME=/tmp"
 # Everything in build/linux is made again but appimagetool, which appimage.sh checks against its SHA-256.
-"$engine" run --rm --platform $platform --security-opt label=disable $as_caller $emulated -v "$root":/src "$@" -w /src "$image" \
+# (SYS_PTRACE: podman 3.4 refuses a container process_vm_readv without it, which the library reads memory with and
+# test_compat checks)
+"$engine" run --rm --cap-add=SYS_PTRACE --platform $platform --security-opt label=disable $as_caller $emulated -v "$root":/src "$@" -w /src "$image" \
   sh -c '
     if [ "$1" = 1 ]; then RSM_WINDOW_TESTS=1 xvfb-run -a ./test.sh; fi &&
     { [ ! -d build/linux ] || find build/linux -mindepth 1 -maxdepth 1 ! -name appimagetool -exec rm -rf {} +; } &&
