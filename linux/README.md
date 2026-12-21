@@ -55,7 +55,7 @@ opens on its folder and shows no switch. Backup Profile backs up the profiles of
 ```sh
 linux/container-build.sh         # build/linux/Re-ARMed_Mods-<version>-x86_64.AppImage, in a container (podman or docker)
 linux/container-build.sh --test  # the same after ./test.sh in the container, as a release is built
-linux/container-build.sh aarch64 # build/linux-aarch64/Re-ARMed_Mods-<version>-aarch64.AppImage, for arm64
+linux/container-build.sh aarch64 [--test]  # build/linux-aarch64/Re-ARMed_Mods-<version>-aarch64.AppImage, for arm64
 linux/appimage.sh                # the same from this system's build (after linux/build.sh)
 ```
 
@@ -155,7 +155,8 @@ input's level. With no window, no sound and no one playing: the guitar was tones
 settings app's modules, run there from the AppImage, install into the Mac game, Learn & Play or both.
 
 On GitHub the Tests workflow (`.github/workflows/tests.yml`) runs the same tests with Docker, in the container the
-AppImage is built in, with the settings app's window on a virtual display (Xvfb), and they pass there too.
+AppImage is built in, with the settings app's window on a virtual display (Xvfb), and on x86-64 they pass there too. It
+does the same for arm64 on an arm64 runner, with nothing emulated; the Release workflow builds both AppImages that way.
 
 Played on an Arch desktop (x86-64, NVIDIA's driver): a seven-string chart from RS Extended Range, converted from its
 PC archive (`_rsxr_p.psarc`) to the Mac's (`_rsxr_m.psarc`) by RS Convert, is listed and plays with Seven-String

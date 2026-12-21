@@ -914,8 +914,9 @@ app's tests of the settings file, the store, the library and the backups on its 
 and a display. On Linux `./test.sh` builds the library's tests with what `linux/` has in macOS's place, and runs that
 code's own test (`linux/test_compat.c`); those that need the Mac are left out (`test.sh` names them).
 `linux/container-build.sh --test` runs them in the container the AppImage is built in. On GitHub the workflow
-[`tests.yml`](.github/workflows/tests.yml) runs both, `./test.sh` on macOS and `linux/container-build.sh --test`, on
-every push of a branch and every pull request from a fork, and keeps the run's AppImage for a week.
+[`tests.yml`](.github/workflows/tests.yml) runs both, `./test.sh` on macOS and `linux/container-build.sh --test`
+on x86-64 and arm64 Linux, on every push of a branch and every pull request from a fork, and keeps the run's two
+AppImages for a week.
 `stems/test.sh` has `rs-stems`' own tests, which need game data and the model ([`stems/README.md`](stems/README.md)).
 
 ### Files from elsewhere
