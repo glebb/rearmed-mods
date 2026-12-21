@@ -96,7 +96,7 @@ Profile, which is on as in RSMods.
 
 1. Download `Re-ARMed_Mods-<version>-x86_64.AppImage` from the
    [Releases](https://github.com/glebb/rearmed-mods/releases) page, make it executable (`chmod +x`, or the file's
-   properties in the file manager) and open it.
+   properties in the file manager) and open it. On arm64 Linux (a beta) it is `Re-ARMed_Mods-<version>-aarch64.AppImage`.
 2. Quit RS Re-ARMed if it's running, and click **Install Mods** at the top of the app's window.
 3. Start RS Re-ARMed as usual, and turn mods on in the app.
 
@@ -860,7 +860,7 @@ linux/                   the Linux edition (linux/README.md): what the library t
 tonehost/                rs-tonehost: the add-on that hosts your own plug-in, and its Helix Native setup
 stems/                   rs-stems: the add-on that takes a part out of a song (Song Stems), and how its model is made
 docs/how-it-works.md     how the library works with RS Re-ARMed
-.github/workflows/       release.yml: builds the app and the AppImage and makes a release (see Releases); tests.yml:
+.github/workflows/       release.yml: builds the app and the AppImages and makes a release (see Releases); tests.yml:
                          runs the tests on every push and pull request (see Tests)
 ```
 
@@ -950,18 +950,20 @@ anyone else comes as a pull request from a fork.
 2. For notes of your own, commit them as `docs/release-notes/X.Y.Z.md`. Without the file the release gets GitHub's list
    of the changes since the last version.
 3. On GitHub, open **Actions > Release > Run workflow**, on `main`, and choose a mode:
-   - `build`: only the zip and the AppImage, as artifacts of the run. Nothing is tagged or released.
+   - `build`: only the zip and the AppImages, as artifacts of the run. Nothing is tagged or released.
    - `draft` (the default): the tag and a draft release, which nobody else sees.
    - `publish`: the tag and the release, at once.
 4. After `draft`, look at the release on the [Releases](https://github.com/glebb/rearmed-mods/releases) page, edit its
    notes there if they need it, and publish it.
 
-The run builds the two editions side by side. On macOS it does `./test.sh` and `gui/build-app.sh --zip`, and checks
+The run builds the Mac app and the two AppImages side by side. On macOS it does `./test.sh` and `gui/build-app.sh --zip`, and checks
 that the app has the library, `rs-stems` with its model and Tone Host. On Linux it does `linux/container-build.sh
 --test` (`./test.sh`, then the library and the AppImage, in a container of Ubuntu 22.04), and checks that the AppImage
-has the library and that it asks for no newer C library than Ubuntu 22.04's. When both have built, it makes the
-annotated tag `vX.Y.Z` and the release "rearmed-mods X.Y.Z" with `Re-ARMed-Mods-X.Y.Z.zip` and
-`Re-ARMed_Mods-X.Y.Z-x86_64.AppImage` as its assets. It stops when there is a release of that version already. A run
+has the library and that it asks for no newer C library than Ubuntu 22.04's; the same on an arm64 runner, with
+`linux/container-build.sh aarch64 --test`. When all three have built, it makes the annotated tag `vX.Y.Z` and the
+release "rearmed-mods X.Y.Z" with `Re-ARMed-Mods-X.Y.Z.zip`, `Re-ARMed_Mods-X.Y.Z-x86_64.AppImage` and
+`Re-ARMed_Mods-X.Y.Z-aarch64.AppImage` as its assets. To the notes it adds each file's SHA-256, and a line that says
+what the arm64 AppImage is, unless the notes name that file themselves. It stops when there is a release of that version already. A run
 that failed after it made the tag can be run again, as long as `main` hasn't moved. It builds with the Xcode the
 releases made by hand were built with, 27.2, on GitHub's `xcode-27` image, and its log says which tools it had.
 

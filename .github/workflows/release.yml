@@ -1,6 +1,6 @@
 # Builds Re-ARMed Mods from main and makes the release of the version in VERSION: the tests and gui/build-app.sh --zip
-# on macOS, the tests and linux/container-build.sh (the AppImage) on Linux, side by side, then the annotated tag vX.Y.Z
-# and a GitHub release with the zip and the AppImage as its assets.
+# on macOS, the tests and linux/container-build.sh (the AppImage) on Linux, on x86-64 and on arm64, side by side, then
+# the annotated tag vX.Y.Z and a GitHub release with the zip and the two AppImages as its assets.
 # It is started by hand (Actions > Release > Run workflow), and only by an admin of the repository: the first job stops
 # the run for anyone else, whoever has write access.
 name: Release
@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "build: only the zip and the AppImage, as artifacts of the run. draft: a draft release to check and publish. publish: the release, at once"
+        description: "build: only the zip and the AppImages, as artifacts of the run. draft: a draft release to check and publish. publish: the release, at once"
         type: choice
         options: [build, draft, publish]
         default: draft
@@ -140,6 +140,7 @@ jobs:
     name: Linux AppImage
     needs: admin
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     env:
       # the runner's Docker, for linux/container-build.sh's container of Ubuntu 22.04 (linux/Containerfile)
       CONTAINER_ENGINE: docker
@@ -172,9 +173,46 @@ jobs:
           path: build/linux/Re-ARMed_Mods-${{ steps.version.outputs.version }}-x86_64.AppImage
           if-no-files-found: error
 
+  linux-arm64:
+    name: Linux AppImage for arm64 (beta)
+    needs: admin
+    # As the Linux job, on an arm64 runner
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    env:
+      CONTAINER_ENGINE: docker
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version
+        id: version
+        run: echo "version=$(cat VERSION)" >> "$GITHUB_OUTPUT"
+
+      - name: Tests and build
+        run: linux/container-build.sh aarch64 --test
+
+      - name: Check
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -eu
+          lib=build/linux-aarch64/AppDir/usr/share/rearmed-mods/linux/gui/rearmed-mods.so
+          [ -f "$lib" ] || { echo "::error::the AppImage has no rearmed-mods.so"; exit 1; }
+          # it asks for no newer C library than Ubuntu 22.04's, the oldest system the edition is for
+          need=$(objdump -T "$lib" | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1)
+          echo "rearmed-mods.so asks for $need"
+          [ "$(printf '%s\n' "$need" GLIBC_2.35 | sort -V | tail -1)" = GLIBC_2.35 ] || { echo "::error::rearmed-mods.so asks for $need"; exit 1; }
+          sha256sum "build/linux-aarch64/Re-ARMed_Mods-$VERSION-aarch64.AppImage"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Re-ARMed-Mods-${{ steps.version.outputs.version }}-linux-arm64
+          path: build/linux-aarch64/Re-ARMed_Mods-${{ steps.version.outputs.version }}-aarch64.AppImage
+          if-no-files-found: error
+
   release:
     name: Tag and release
-    needs: [mac, linux]
+    needs: [mac, linux, linux-arm64]
     if: inputs.mode != 'build'
     runs-on: ubuntu-latest
     permissions:
@@ -190,7 +228,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      # the two builds' files, side by side in assets/
+      # the three builds' files, side by side in assets/
       - uses: actions/download-artifact@v4
         with:
           pattern: Re-ARMed-Mods-${{ needs.mac.outputs.version }}*
@@ -202,7 +240,8 @@ jobs:
           set -eu
           zip="assets/Re-ARMed-Mods-$VERSION.zip"
           appimage="assets/Re-ARMed_Mods-$VERSION-x86_64.AppImage"
-          for f in "$zip" "$appimage"; do
+          arm64="assets/Re-ARMed_Mods-$VERSION-aarch64.AppImage"
+          for f in "$zip" "$appimage" "$arm64"; do
             [ -f "$f" ] || { echo "::error::no $f from the builds"; exit 1; }
           done
           # a draft too, which this job's token sees and the Mac job's doesn't
@@ -217,12 +256,31 @@ jobs:
           fi
           # the notes are docs/release-notes/X.Y.Z.md where there is one, and the list of changes since the last release where not
           notes="docs/release-notes/$VERSION.md"
+          text="$RUNNER_TEMP/notes.md"
           if [ -f "$notes" ]; then
-            set -- --notes-file "$notes"
+            printf '%s\n\n' "$(cat "$notes")" > "$text"
+            set --
           else
             # since the last version's tag, named here because the newest release may be stems-model
+            # (GitHub's list comes after the text)
             last=$(git tag --list 'v*' --sort=-v:refname | grep -vx "$TAG" | head -1)
+            : > "$text"
             set -- --generate-notes ${last:+--notes-start-tag "$last"}
           fi
+          # what the arm64 AppImage is, unless the notes name it themselves, and each file's checksum
+          if ! grep -qF "${arm64##*/}" "$text"; then
+            {
+              echo "**On arm64 Linux** (a Raspberry Pi 5, or an Apple Silicon Mac with Fedora Asahi Remix), download \`${arm64##*/}\`: a beta, for RS Re-ARMed 1.24.0 or later. The Mac game hasn't been tried on a Raspberry Pi."
+              echo
+            } >> "$text"
+          fi
+          {
+            echo "SHA-256 of each file:"
+            echo
+            echo '```'
+            (cd assets && sha256sum "${zip##*/}" "${appimage##*/}" "${arm64##*/}")
+            echo '```'
+          } >> "$text"
           [ "$MODE" = draft ] && set -- "$@" --draft
-          gh release create "$TAG" -R "$REPO" --verify-tag --title "rearmed-mods $VERSION" "$@" "$zip" "$appimage"
+          gh release create "$TAG" -R "$REPO" --verify-tag --title "rearmed-mods $VERSION" --notes-file "$text" "$@" \
+            "$zip" "$appimage" "$arm64"
