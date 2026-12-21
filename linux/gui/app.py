@@ -31,6 +31,7 @@ import captions  # noqa: E402
 import catalog  # noqa: E402
 import keys  # noqa: E402
 import library as library_module  # noqa: E402
+from dropdown import Dropdown  # noqa: E402
 from store import SettingsStore  # noqa: E402
 
 TITLE = "Re-ARMed Mods"
@@ -148,8 +149,9 @@ def number_text(v):
 
 
 def no_wheel(widget):
-    """The wheel over WIDGET scrolls the page and leaves the value alone, as over the Mac's controls (GTK's sliders,
-    lists and number fields take it: a page scrolled with the pointer passing over them changed and saved them)."""
+    """The wheel over WIDGET scrolls the page and leaves the value alone, as over the Mac's controls (GTK's sliders
+    and number fields take it: a page scrolled with the pointer passing over them changed and saved them; the lists
+    leave it to the page themselves, dropdown.py)."""
     widget.connect("scroll-event", lambda w, _: (w.stop_emission_by_name("scroll-event"), False)[1])
     return widget
 
@@ -738,7 +740,7 @@ class App(Gtk.Window):
 
     def picker(self, text, section, key, options, width=None):
         """A value chosen from a list: (value, label) each; one the list hasn't got is kept, and shown as it is."""
-        combo = no_wheel(Gtk.ComboBoxText())
+        combo = Dropdown()
         current = self.store.value(section, key)
         options = list(options)
         if current not in [v for v, _ in options]:
@@ -891,7 +893,7 @@ class App(Gtk.Window):
         corner = (int(self.store.number("SecondaryMonitorXPosition")), int(self.store.number("SecondaryMonitorYPosition")))
         at = next((str(i) for i, (_, c) in enumerate(found) if c == corner), None)
         other = self.other_position or at is None
-        combo = no_wheel(Gtk.ComboBoxText())
+        combo = Dropdown()
         for i, (name, _) in enumerate(found):
             combo.append(str(i), name)
         combo.append("other", "Other position")

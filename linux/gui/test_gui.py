@@ -2,7 +2,7 @@
 """The Linux settings app (linux/gui): its lists held to the Mac app's sources (gui/Sources/RSModsMac), the Mac
 app's own tests of the settings file, the store, the library and the backups on the Linux modules, its launcher's menu
 entry, and, where there is GTK and a display, every page of the window made with every mod on, a switch turned, a key
-recorded, the wheel over the controls and a page's place.
+recorded, the wheel over the controls, a list opened and a page's place.
 
     python3 linux/gui/test_gui.py        (test.sh runs it on Linux; the first part runs anywhere)
 """
@@ -1311,6 +1311,58 @@ class TheWindow(Folders):
             self.assertEqual(shown(), was, key)
             with open(st.ini_path) as f:
                 self.assertEqual(f.read(), before, key)
+
+    def test_a_list_opens_whole_by_its_button(self):
+        """dropdown.py: every entry of a short list in sight, under the button or above it, and no menu of GTK's (whose
+        scroll arrows covered a list of three under KDE Plasma's theme)."""
+        import dropdown
+        from gi.repository import Gdk
+        w, st, Gtk = self.window, self.window.store, self.Gtk
+
+        def click(c):
+            for kind in (Gdk.EventType.BUTTON_PRESS, Gdk.EventType.BUTTON_RELEASE):
+                e = Gdk.Event.new(kind)
+                e.button.window, e.button.button = c.button.get_event_window(), 1
+                e.button.x, e.button.y = c.button.get_allocated_width() / 2, c.button.get_allocated_height() / 2
+                e.set_device(Gdk.Display.get_default().get_default_seat().get_pointer())
+                c.button.event(e)
+            self.settle()
+
+        def in_sight(c):
+            bar = c.scroll.get_vadjustment()
+            rows = [r.get_allocation() for r in c.rows.get_children()]
+            return sum(a.y >= bar.get_value() and a.y + a.height <= bar.get_value() + bar.get_page_size() for a in rows)
+        for name, _, _, _ in catalog.CATEGORIES:            # every list of the app is of this kind
+            self.show(name)
+            for c in self.find(w.scroller, Gtk.ComboBoxText):
+                self.assertIsInstance(c, dropdown.Dropdown, name)
+        self.show("Highway & Neck")
+        tunings, colors = self.find(w.rows["ExtendedRange"][0], Gtk.ComboBoxText)
+        page = w.scroller.get_vadjustment()
+        page.set_value(page.get_upper())
+        self.settle()
+        for c, n in ((colors, 3), (tunings, len(catalog.EXTENDED_RANGE_TUNINGS))):
+            click(c)
+            self.assertTrue(c.popover.get_mapped())
+            self.assertFalse(c.get_property("popup-shown"))  # GTK's own menu stayed shut
+            self.assertEqual(len(c.rows.get_children()), n)
+            whole = not c.scroll.get_vscrollbar().get_mapped()  # (the long one, with a scrollbar if there is no room)
+            self.assertTrue(whole or n > 3)
+            self.assertEqual(in_sight(c) == n, whole)
+            self.assertGreater(in_sight(c), 2)
+            c.close()
+            self.settle()
+            self.assertIsNone(c.popover)
+        click(colors)
+        colors.rows.get_row_at_index(1).activate()          # ZZ's colors
+        self.settle()
+        self.assertEqual((st.value(catalog.TOGGLES, "CustomStringColors"), colors.popover), ("1", None))
+        click(tunings)
+        w.show_page()                                       # the page drawn again under an open list (a change elsewhere)
+        self.settle()
+        colors = self.find(w.rows["ExtendedRange"][0], Gtk.ComboBoxText)[1]
+        click(colors)
+        self.assertTrue(colors.popover.get_mapped())
 
     def test_a_page_chosen_opens_at_its_top(self):
         w = self.window
