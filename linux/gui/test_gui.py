@@ -427,6 +427,21 @@ class TheStore(Folders):
         st.show_learn_play(True)
         self.assertFalse(st.has_other_edition)  # Learn & Play alone
 
+    def test_a_remembered_game_that_was_removed_opens_on_the_other(self):
+        lp = os.path.join(self.home, "learn-play", "game")
+        os.makedirs(lp)
+        for gone, there in ((lp, self.game), (self.game, lp)):
+            self.prefs.set("GameFolder", gone)
+            os.rmdir(gone)
+            st = SettingsStore(None, self.prefs)
+            self.assertEqual((st.game_folder, st.problem, st.has_other_edition), (there, None, False))
+            os.makedirs(gone)
+            self.assertEqual(SettingsStore(None, self.prefs).game_folder, gone)  # still the one remembered
+        os.rmdir(lp)
+        self.assertEqual(SettingsStore(lp, self.prefs).game_folder, lp)  # one asked for is the one shown
+        os.rmdir(self.game)
+        self.assertIn("wasn't found", SettingsStore(None, self.prefs).problem)  # neither is there
+
     def test_learn_play_alone_is_the_folder_shown_first(self):
         old = os.environ.get("RS_NATIVE_HOME")
         self.addCleanup(lambda: os.environ.__setitem__("RS_NATIVE_HOME", old) if old is not None

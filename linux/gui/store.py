@@ -61,6 +61,8 @@ class SettingsStore:
     def __init__(self, game_folder=None, prefs=None):
         self.prefs = prefs or Prefs()
         self.game_folder = os.path.abspath(game_folder or self.prefs.get("GameFolder") or default_game_folder())
+        if not game_folder and not self.folder_exists and self.has_other_edition:  # the game last shown was removed
+            self.game_folder = self.mac_folder if self.is_learn_play else self.learn_play_folder
         self.ini = IniDocument()
         self.status = ""
         self.problem = None
