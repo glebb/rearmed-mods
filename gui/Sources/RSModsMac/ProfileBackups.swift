@@ -53,6 +53,16 @@ enum ProfileBackups {
             .map { tier.appendingPathComponent($0, isDirectory: true) }
     }
 
+    // How many backups an edition's RSMods.ini keeps; nil with Backup Profile off in it, unless `evenIfOff`. With no file
+    // (one that can't be read) all of them.
+    static func kept(by ini: IniDocument?, evenIfOff: Bool) -> Int? {
+        func value(_ key: String) -> String {
+            ini?.value(Section.guiSettings, key) ?? Catalog.defaults[Section.guiSettings]?[key] ?? ""
+        }
+        guard evenIfOff || !["off", ""].contains(value("BackupProfile").lowercased()) else { return nil }
+        return ini == nil ? .max : max(1, Int(value("NumberOfBackups")) ?? 50)
+    }
+
     // Backs up every save folder of the edition whose game folder this is; the backups made. Why a save folder couldn't
     // be backed up goes to `failed`
     @discardableResult

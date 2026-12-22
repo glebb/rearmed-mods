@@ -469,6 +469,70 @@ class TheStore(Folders):
         self.assertTrue(os.path.isdir(os.path.join(self.game, backups.ROOT_NAME, "123", backups.TIER_NAME)))
         self.assertTrue(os.path.isdir(os.path.join(lp, backups.ROOT_NAME, "456", backups.TIER_NAME)))
 
+    def test_each_editions_backups_are_kept_by_its_own_settings(self):
+        lp = os.path.join(self.home, "learn-play", "game")
+        editions = {self.game: os.path.join(self.home, "steam"), lp: os.path.join(self.home, "learn-play", "steam")}
+        save = lambda folder: os.path.join(editions[folder], "123", "221680", "remote")
+        tier = lambda folder: os.path.join(folder, backups.ROOT_NAME, "123", backups.TIER_NAME)
+
+        def back_up(shown, mac, learn_play, mac_has, lp_has, status, even_if_off=False):
+            """Both editions, each with 5 backups, changed profiles and an RSMods.ini: how many each has after it."""
+            shutil.rmtree(self.home)
+            for folder, text in ((self.game, mac), (lp, learn_play)):
+                os.makedirs(save(folder))
+                with open(os.path.join(save(folder), "LocalProfiles.json"), "w") as f:
+                    f.write("list")
+                for day in range(1, 6):
+                    os.makedirs(os.path.join(tier(folder), "2026-01-0%d_10-00-00" % day))
+                if text is UNREADABLE:
+                    os.mkdir(os.path.join(folder, "RSMods.ini"))
+                elif text is not None:
+                    with open(os.path.join(folder, "RSMods.ini"), "w") as f:
+                        f.write(text)
+            out, done = [], threading.Event()
+            SettingsStore(shown, self.prefs).back_up_profiles(even_if_off, lambda s: (out.append(s), done.set()))
+            done.wait(30 if status else 0.2)
+            self.assertEqual((len(backups.backups(tier(self.game))), len(backups.backups(tier(lp))), out),
+                             (mac_has, lp_has, [status] if status else []), (shown, mac, learn_play, even_if_off))
+        UNREADABLE = object()  # (a folder of its name: root can't read that either)
+        ini = lambda switch, keep: "[GUI Settings]\nBackupProfile = %s\nNumberOfBackups = %s\n" % (switch, keep)
+        both = "Backed up the profiles (2 save folders)"
+        one = "%s: Backed up the profiles (1 save folder)"
+        for shown in (self.game, lp):  # the edition shown says nothing about the other
+            back_up(shown, ini("on", 50), ini("on", 2), 6, 2, both)
+            back_up(shown, ini("on", 2), ini("on", 50), 2, 6, both)
+            back_up(shown, ini("off", 2), ini("on", 3), 5, 3, one % "Learn & Play")
+            back_up(shown, ini("on", 3), ini("off", 2), 3, 5, one % "Mac game")
+            back_up(shown, ini("off", 2), ini("off", 2), 5, 5, None)
+            back_up(shown, None, "", 6, 6, both)                           # no file, no key: on, and 50
+            back_up(shown, ini("on", "many"), ini("on", ""), 6, 6, both)   # no number: 50
+            back_up(shown, ini("on", 0), ini("on", -3), 1, 1, both)        # never less than the one just made
+            back_up(shown, ini("on", 2), UNREADABLE, 2, 6, both)           # can't be read: on, and none deleted
+            back_up(shown, UNREADABLE, ini("off", 2), 6, 5, one % "Mac game")
+            # Back Up Now: both, each keeping its own number
+            back_up(shown, ini("off", 2), ini("on", 3), 2, 3, both, True)
+            back_up(shown, ini("on", 3), ini("off", 2), 3, 2, both, True)
+            back_up(shown, ini("off", 4), ini("off", 50), 4, 6, both, True)
+
+    def test_the_backups_kept_are_the_files_as_it_is_now(self):
+        lp = os.path.join(self.home, "learn-play", "game")
+        os.makedirs(lp)
+        st = self.store("[GUI Settings]\nNumberOfBackups = 9\n")
+        self.assertEqual((st.backups_kept(self.game), st.backups_kept(lp)), (9, 50))
+        st.set(catalog.GUI_SETTINGS, "NumberOfBackups", "8")
+        self.assertEqual((st.backups_kept(self.game), st.backups_kept(lp)), (8, 50))
+        for folder, keep in ((self.game, 7), (lp, 6)):  # an editor's or the game's change, not read again yet
+            path = os.path.join(folder, "RSMods.ini")
+            with open(path, "w") as f:
+                f.write("[GUI Settings]\nNumberOfBackups = %d\n" % keep)
+            os.utime(path, (time.time() + 3, time.time() + 3))
+        self.assertEqual((st.backups_kept(self.game), st.backups_kept(lp)), (7, 6))
+        os.makedirs(st.ini_path + ".rearmed-mods-app")  # a change that can't be saved: the number the page shows
+        st.set(catalog.GUI_SETTINGS, "NumberOfBackups", "20")
+        self.assertIn("Couldn't save", st.problem)
+        self.assertEqual((st.backups_kept(self.game), st.backups_kept(lp)), (20, 6))
+        self.assertEqual(st.game_folder, self.game)  # and the edition shown stays
+
     def test_the_tones_the_library_listed(self):
         st = self.store("")
         self.assertEqual(st.profile_tones(), [])

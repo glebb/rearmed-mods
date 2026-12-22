@@ -108,6 +108,68 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertTrue(s.isLearnPlay)
         XCTAssertEqual(s.home.standardizedFileURL.path, home.standardizedFileURL.path)
     }
+
+    // MARK: The profiles' backups, each edition's by its own RSMods.ini
+
+    private var learnPlay: URL { folder.appendingPathComponent("learn-play/game", isDirectory: true) }
+    private var macGame: URL { folder.appendingPathComponent("game", isDirectory: true) }
+
+    private func tier(_ game: URL) -> URL { game.appendingPathComponent("Profile_AutoBackups/123/Before GUI") }
+
+    private static func ini(_ on: String, _ keep: String) -> Data {
+        Data("[GUI Settings]\nBackupProfile = \(on)\nNumberOfBackups = \(keep)\n".utf8)
+    }
+
+    // Both editions, each with 5 backups, changed profiles and an RSMods.ini (nil for none, an empty one for one that
+    // can't be read: a folder of its name): how many each has after it
+    private func backUp(_ shown: URL, _ mac: Data?, _ lp: Data?, _ macHas: Int, _ lpHas: Int, _ status: String?,
+                        evenIfOff: Bool = false, line: UInt = #line) async throws {
+        let fm = FileManager.default
+        try fm.removeItem(at: folder)
+        for (game, text) in [(macGame, mac), (learnPlay, lp)] {
+            let save = game.deletingLastPathComponent().appendingPathComponent("steam/123/221680/remote")
+            try fm.createDirectory(at: save, withIntermediateDirectories: true)
+            try Data("list".utf8).write(to: save.appendingPathComponent("LocalProfiles.json"))
+            for day in 1...5 {
+                try fm.createDirectory(at: tier(game).appendingPathComponent("2026-01-0\(day)_10-00-00"),
+                                       withIntermediateDirectories: true)
+            }
+            let ini = game.appendingPathComponent("RSMods.ini")
+            if text?.isEmpty == true {
+                try fm.createDirectory(at: ini, withIntermediateDirectories: true)
+            } else {
+                try text?.write(to: ini)
+            }
+        }
+        let s = SettingsStore(gameFolder: shown)
+        let before = s.status
+        s.backUpProfiles(evenIfOff: evenIfOff)
+        for _ in 0..<(status == nil ? 10 : 1500) where s.status == before { try await Task.sleep(nanoseconds: 20_000_000) }
+        XCTAssertEqual(s.status, status ?? before, line: line)
+        XCTAssertEqual(ProfileBackups.backups(in: tier(macGame)).count, macHas, "the Mac game's", line: line)
+        XCTAssertEqual(ProfileBackups.backups(in: tier(learnPlay)).count, lpHas, "Learn & Play's", line: line)
+    }
+
+    func testEachEditionsBackupsAreKeptByItsOwnSettings() async throws {
+        let ini = Self.ini, unreadable = Data()
+        let both = "Backed up the profiles (2 save folders)"
+        let one = "Backed up the profiles (1 save folder)"
+        for shown in [macGame, learnPlay] {  // the edition shown says nothing about the other
+            try await backUp(shown, ini("on", "50"), ini("on", "2"), 6, 2, both)
+            try await backUp(shown, ini("on", "2"), ini("on", "50"), 2, 6, both)
+            try await backUp(shown, ini("off", "2"), ini("on", "3"), 5, 3, "Learn & Play: " + one)
+            try await backUp(shown, ini("on", "3"), ini("off", "2"), 3, 5, "Mac: " + one)
+            try await backUp(shown, ini("off", "2"), ini("off", "2"), 5, 5, nil)
+            try await backUp(shown, nil, Data("\n".utf8), 6, 6, both)                // no file, no key: on, and 50
+            try await backUp(shown, ini("on", "many"), ini("on", ""), 6, 6, both)  // no number: 50
+            try await backUp(shown, ini("on", "0"), ini("on", "-3"), 1, 1, both)   // never less than the one just made
+            try await backUp(shown, ini("on", "2"), unreadable, 2, 6, both)        // on, and none deleted
+            try await backUp(shown, unreadable, ini("off", "2"), 6, 5, "Mac: " + one)
+            // Back Up Now: both, each keeping its own number
+            try await backUp(shown, ini("off", "2"), ini("on", "3"), 2, 3, both, evenIfOff: true)
+            try await backUp(shown, ini("on", "3"), ini("off", "2"), 3, 2, both, evenIfOff: true)
+        }
+    }
 }
 
 @MainActor

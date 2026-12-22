@@ -5,6 +5,7 @@ game folder and RSMods.ini: the Mac game's in <home>/game, Learn & Play's in <ho
 """
 import math
 import os
+import sys
 import threading
 
 import backups
@@ -184,22 +185,41 @@ class SettingsStore:
     def backups_folder(self):
         return os.path.join(self.game_folder, backups.ROOT_NAME)
 
-    def back_up_profiles(self, even_if_off=False, done=None):
-        """Backs up the profiles of both editions (each into its own game folder) off the main thread: when the app
-        opens with Backup Profile on, and with Back Up Now. DONE(status) is called on that thread when it is over."""
-        if not even_if_off and not self.is_on("BackupProfile"):
-            return
+    def backups_kept(self, folder, even_if_off=False):
+        """How many of the app's backups the edition of a game folder keeps, by its own RSMods.ini as this page would
+        show it (what the file hasn't got is the default); None with Backup Profile off there, unless EVEN_IF_OFF. All
+        of them while the file can't be read: how many are wanted isn't known, and one deleted is gone."""
+        if folder == self.game_folder:
+            self.reload_if_changed()
+            own = self
+        else:
+            own = SettingsStore(folder, self.prefs)
+        if not even_if_off and not own.is_on("BackupProfile"):
+            return None
+        if own.unreadable:
+            return sys.maxsize
         try:
-            keep = int(self.value(catalog.GUI_SETTINGS, "NumberOfBackups"))
+            return max(1, int(own.value(catalog.GUI_SETTINGS, "NumberOfBackups")))
         except ValueError:
-            keep = 50
-        folders = [f for f in (self.mac_folder, self.learn_play_folder) if os.path.isdir(f)]
+            return 50
+
+    def back_up_profiles(self, even_if_off=False, done=None):
+        """Backs up the profiles of both editions (each into its own game folder, by its own settings) off the main
+        thread: when the app opens, those with Backup Profile on, and with Back Up Now both. DONE(status) is called on
+        that thread when it is over."""
+        editions = [e for e in (("Mac game", self.mac_folder), ("Learn & Play", self.learn_play_folder))
+                    if os.path.isdir(e[1])]
+        keeps = [(name, folder, keep) for name, folder in editions
+                 for keep in [self.backups_kept(folder, even_if_off)] if keep is not None]
+        if editions and not keeps:
+            return
+        only = keeps[0][0] + ": " if len(keeps) < len(editions) else ""  # (it is off in the other)
 
         def work():
             failed, made = [], []
-            for folder in folders:
+            for _, folder, keep in keeps:
                 made += backups.back_up(folder, keep, failed=failed)
-            found = any(backups.save_folders(backups.steam_folder_of(f)) for f in folders)
+            found = any(backups.save_folders(backups.steam_folder_of(f)) for _, f, _ in keeps)
             if failed:
                 status = "Couldn't back up the profiles: %s" % failed[0]
             elif made:
@@ -209,7 +229,7 @@ class SettingsStore:
             else:
                 status = "The profiles haven't changed since their last backup"
             if done:
-                done(status)
+                done(only + status)
         threading.Thread(target=work, daemon=True).start()
 
     # --- the game folder ---

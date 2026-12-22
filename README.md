@@ -456,7 +456,8 @@ What each mod does, its settings, and how it differs from RSMods on Windows.
   * Your profiles are backed up to `Profile_AutoBackups/<account>/` in the game folder: by the game, at most every 10
     minutes and only when they changed (the last hour, 6 hourly, 4 quarter-daily and 30 daily are kept), and by the app
     when it opens (`Before GUI`, the newest `NumberOfBackups`). `howto.txt` there says how to restore one.
-  * `[GUI Settings] BackupProfile` (on, as in RSMods), `NumberOfBackups` (50)
+  * `[GUI Settings] BackupProfile` (on, as in RSMods), `NumberOfBackups` (50). With Learn & Play too, the app backs up
+    both editions, each by its own `RSMods.ini`.
   * The same folders and names as RSMods. A backup shares the files that didn't change with the one before it (hard
     links).
 
