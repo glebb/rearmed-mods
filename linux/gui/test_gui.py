@@ -1095,6 +1095,28 @@ class TheWindow(Folders):
         e.window = None  # (set without a reference of its own: none to give back when the event goes)
         self.settle()
 
+    def click_list(self, c):
+        """A click of the mouse on a list's button."""
+        Gdk = self.app.Gdk
+        for kind in (Gdk.EventType.BUTTON_PRESS, Gdk.EventType.BUTTON_RELEASE):
+            e = Gdk.Event.new(kind)
+            e.button.window, e.button.button = c.button.get_event_window(), 1
+            e.button.x, e.button.y = c.button.get_allocated_width() / 2, c.button.get_allocated_height() / 2
+            e.set_device(Gdk.Display.get_default().get_default_seat().get_pointer())
+            c.button.event(e)
+        self.settle()
+
+    def press(self, name, code):
+        """A key pressed in the window, as GTK gets it: to the window, then to what has the focus."""
+        Gdk = self.app.Gdk
+        e = Gdk.Event.new(Gdk.EventType.KEY_PRESS)
+        e.window = self.window.get_window()
+        e.keyval, e.hardware_keycode = Gdk.keyval_from_name(name), code + 8
+        e.set_device(Gdk.Display.get_default().get_default_seat().get_keyboard())
+        self.window.event(e)
+        e.window = None  # (as in wheel)
+        self.settle()
+
     def labels(self, widget=None):
         """Every text the window shows."""
         out, todo = [], [widget or self.window]
@@ -1380,17 +1402,7 @@ class TheWindow(Folders):
         """dropdown.py: every entry of a short list in sight, under the button or above it, and no menu of GTK's (whose
         scroll arrows covered a list of three under KDE Plasma's theme)."""
         import dropdown
-        from gi.repository import Gdk
         w, st, Gtk = self.window, self.window.store, self.Gtk
-
-        def click(c):
-            for kind in (Gdk.EventType.BUTTON_PRESS, Gdk.EventType.BUTTON_RELEASE):
-                e = Gdk.Event.new(kind)
-                e.button.window, e.button.button = c.button.get_event_window(), 1
-                e.button.x, e.button.y = c.button.get_allocated_width() / 2, c.button.get_allocated_height() / 2
-                e.set_device(Gdk.Display.get_default().get_default_seat().get_pointer())
-                c.button.event(e)
-            self.settle()
 
         def in_sight(c):
             bar = c.scroll.get_vadjustment()
@@ -1406,7 +1418,7 @@ class TheWindow(Folders):
         page.set_value(page.get_upper())
         self.settle()
         for c, n in ((colors, 3), (tunings, len(catalog.EXTENDED_RANGE_TUNINGS))):
-            click(c)
+            self.click_list(c)
             self.assertTrue(c.popover.get_mapped())
             self.assertFalse(c.get_property("popup-shown"))  # GTK's own menu stayed shut
             self.assertEqual(len(c.rows.get_children()), n)
@@ -1417,16 +1429,61 @@ class TheWindow(Folders):
             c.close()
             self.settle()
             self.assertIsNone(c.popover)
-        click(colors)
+        self.click_list(colors)
         colors.rows.get_row_at_index(1).activate()          # ZZ's colors
         self.settle()
         self.assertEqual((st.value(catalog.TOGGLES, "CustomStringColors"), colors.popover), ("1", None))
-        click(tunings)
+        self.click_list(tunings)
         w.show_page()                                       # the page drawn again under an open list (a change elsewhere)
         self.settle()
         colors = self.find(w.rows["ExtendedRange"][0], Gtk.ComboBoxText)[1]
-        click(colors)
+        self.click_list(colors)
         self.assertTrue(colors.popover.get_mapped())
+
+    def test_a_key_pressed_in_an_open_list_is_not_the_binding_being_recorded(self):
+        w, st, Gtk = self.window, self.window.store, self.Gtk
+        seen = 0
+        for name, _, _, _ in catalog.CATEGORIES:
+            self.show(name)
+            if not w.key_buttons:
+                continue
+            button, section, key, _ = w.key_buttons[0]
+            bound = st.value(section, key)
+            for c in [c for c in self.find(w.scroller, Gtk.ComboBoxText) if c.get_mapped()][:2]:  # (two a page: some have many)
+                for opened in (self.click_list, lambda c: (c.popup(), self.settle())):  # the mouse, a screen reader
+                    button.clicked()
+                    self.assertIs(w.recording, button)
+                    page = w.scroller.get_child().get_child()
+                    w.scroller.get_vadjustment().set_value(c.translate_coordinates(page, 0, 0)[1] - 200)  # in sight
+                    self.settle()
+                    opened(c)
+                    self.assertIsNone(w.recording)
+                    self.assertNotEqual(button.get_label(), "Press a key\u2026")
+                    self.assertTrue(c.popover.get_mapped())
+                    chosen = c.get_active_id()
+                    self.press("Down", 108)                 # the list's
+                    self.assertTrue(c.popover.get_mapped())
+                    self.press("Escape", 1)
+                    self.assertIsNone(c.popover)
+                    self.assertEqual((st.value(section, key), c.get_active_id()), (bound, chosen), (name, key))
+                    seen += 1
+        self.assertGreater(seen, 2)
+
+    def test_a_key_field_waits_only_while_it_has_the_focus(self):
+        w, st = self.window, self.window.store
+        self.show("Highway & Neck")
+        zoom, height = (next(b for b, _, key, _ in w.key_buttons if key == k) for k in ("CameraZoomKey", "CameraHeightKey"))
+        w.search.grab_focus()
+        zoom.clicked()                                      # (as a screen reader presses it: with the focus elsewhere)
+        self.press("j", 36)
+        self.assertEqual((w.recording, st.value(catalog.KEYBINDS, "CameraZoomKey")), (None, "J"))
+        zoom.clicked()
+        height.clicked()                                    # one field at a time
+        self.assertIs(w.recording, height)
+        self.assertEqual(zoom.get_label(), "J")
+        w.search.grab_focus()
+        self.press("z", 44)                                 # typed into the search, not bound
+        self.assertEqual((w.recording, w.search.get_text(), st.value(catalog.KEYBINDS, "CameraHeightKey")), (None, "z", "H"))
 
     def test_a_page_chosen_opens_at_its_top(self):
         w = self.window

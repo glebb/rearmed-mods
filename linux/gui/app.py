@@ -547,9 +547,7 @@ class App(Gtk.Window):
         """What follows from any change: a mod's switch shown twice, the counts, the keys bound twice, the status."""
         self.draw_switches()
         self.draw_badges()
-        duplicates = self.store.duplicate_keys()
-        for button, section, key, _ in self.key_buttons:
-            self.draw_key_button(button, section, key, (section + "/" + key) in duplicates)
+        self.draw_key_buttons()
         self.set_status()
 
     def draw_switches(self):
@@ -576,15 +574,23 @@ class App(Gtk.Window):
 
     # --- keys --------------------------------------------------------------------------------------------------
     def key_button(self, bind, mod_key=None):
-        """A key binding field: click it and press a key, as in the Windows GUI. Escape cancels, Backspace clears."""
+        """A key binding field: click it and press a key, as in the Windows GUI. Escape cancels, Backspace clears. It
+        waits only while it has the window's focus: a list opened, a text field or anything else that takes the focus
+        ends it, so that a key meant for that isn't taken for the binding."""
         _, section, key, _ = bind
         b = Gtk.Button()
         b.set_size_request(130, -1)
         b.get_style_context().add_class("key-button")
         b.connect("clicked", lambda *_: self.stop_recording() if self.recording is b else self.start_recording(b))
+        b.connect("notify::is-focus", lambda *_: self.recording is b and not b.is_focus() and self.stop_recording())
         b.rejected = False
         self.key_buttons.append((b, section, key, mod_key))
         return b
+
+    def draw_key_buttons(self):
+        duplicates = self.store.duplicate_keys()
+        for button, section, key, _ in self.key_buttons:
+            self.draw_key_button(button, section, key, (section + "/" + key) in duplicates)
 
     def draw_key_button(self, b, section, key, conflict):
         value = self.store.value(section, key)
@@ -606,13 +612,14 @@ class App(Gtk.Window):
 
     def start_recording(self, b):
         self.stop_recording()
+        b.grab_focus()  # (a click has done it; a screen reader's press hasn't)
         self.recording, b.rejected = b, False
         self.after_change()
 
     def stop_recording(self):
         if self.recording is not None:
             self.recording = None
-            self.after_change()
+            self.draw_key_buttons()  # (these alone: it can be in the middle of a click on something else)
 
     def on_key(self, _, event):
         b = self.recording
