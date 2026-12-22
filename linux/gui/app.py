@@ -4,7 +4,9 @@
 A sidebar of the mods by what they change, and the keybindings. Each mod is a row with its switch; its settings and
 keys open under it while it is on. It edits RSMods.ini in the game folder (~/.local/share/rs-rearmed/game, or another
 chosen with Change...): every change is saved at once and the mods pick it up while the game runs. The file's comments
-and the keys the app doesn't know are kept; editing the file elsewhere reloads it here.
+and the keys the app doesn't know are kept; editing the file elsewhere reloads it here. Where Learn & Play is installed
+too (its game folder learn-play/game), the footer switches between the two editions, each with its own RSMods.ini, and
+the library is installed into both.
 
     python3 linux/gui/app.py [--game-folder DIR]
 
@@ -29,6 +31,7 @@ import captions  # noqa: E402
 import catalog  # noqa: E402
 import keys  # noqa: E402
 import library as library_module  # noqa: E402
+from dropdown import Dropdown  # noqa: E402
 from store import SettingsStore  # noqa: E402
 
 TITLE = "Re-ARMed Mods"
@@ -146,8 +149,9 @@ def number_text(v):
 
 
 def no_wheel(widget):
-    """The wheel over WIDGET scrolls the page and leaves the value alone, as over the Mac's controls (GTK's sliders,
-    lists and number fields take it: a page scrolled with the pointer passing over them changed and saved them)."""
+    """The wheel over WIDGET scrolls the page and leaves the value alone, as over the Mac's controls (GTK's sliders
+    and number fields take it: a page scrolled with the pointer passing over them changed and saved them; the lists
+    leave it to the page themselves, dropdown.py)."""
     widget.connect("scroll-event", lambda w, _: (w.stop_emission_by_name("scroll-event"), False)[1])
     return widget
 
@@ -216,8 +220,11 @@ class App(Gtk.Window):
 
     # --- the bars ----------------------------------------------------------------------------------------------
     def refresh_library(self):
+        """The library's bar, and the editions' switch: as the window comes forward too, so that a Learn & Play
+        installed while the app is open gets its switch."""
         self.library.refresh(self.store.game_folder)
         self.draw_library_bar()
+        self.draw_editions()
 
     def draw_library_bar(self):
         lib, bar = self.library, self.library_bar
@@ -246,6 +253,9 @@ class App(Gtk.Window):
             b.connect("clicked", lambda *_: (action(self.store.game_folder), self.draw_library_bar()))
             bar.pack_end(b, False, False, 0)
         if state == library_module.NOT_INSTALLED:
+            button("Install Mods", lib.install, True)
+        elif state == library_module.MISSING:
+            button("Remove", lib.uninstall)
             button("Install Mods", lib.install, True)
         elif state == library_module.UPDATE_AVAILABLE:
             button("Remove", lib.uninstall)
@@ -281,6 +291,20 @@ class App(Gtk.Window):
         foot = Gtk.Box(spacing=10)
         foot.set_border_width(8)
         foot.set_margin_start(4), foot.set_margin_end(4)
+        # The edition shown, where both are installed: the Mac app's segmented picker, as linked buttons
+        self.editions = Gtk.Box()
+        self.editions.get_style_context().add_class("linked")
+        self.editions.set_tooltip_text("Each edition has its own RSMods.ini.")
+        self.edition_mac = Gtk.RadioButton.new_with_label(None, "Mac game")
+        self.edition_lp = Gtk.RadioButton.new_with_label_from_widget(self.edition_mac, "Learn & Play")
+        for b in (self.edition_mac, self.edition_lp):
+            b.set_mode(False)  # (a button, not a radio's dot)
+            self.editions.pack_start(b, False, False, 0)
+        self.edition_lp.connect("toggled", lambda w: self.edition_chosen(w.get_active()))
+        self.editions.set_no_show_all(True)
+        for c in self.editions.get_children():
+            c.show()
+        foot.pack_start(self.editions, False, False, 0)
         foot.pack_start(Gtk.Image.new_from_icon_name("folder-symbolic", Gtk.IconSize.MENU), False, False, 0)
         self.folder_label = label("", "dim")
         self.folder_label.set_ellipsize(Pango.EllipsizeMode.MIDDLE)
@@ -304,8 +328,24 @@ class App(Gtk.Window):
         path = self.store.game_folder
         self.folder_label.set_text("~" + path[len(home):] if path.startswith(home + os.sep) else path)
         self.show_ini.set_sensitive(self.store.folder_exists)
+        self.draw_editions()
         self.draw_problem_bar()
         return False
+
+    def draw_editions(self):
+        self.editions.set_visible(self.store.has_other_edition)
+        shown = self.edition_lp if self.store.is_learn_play else self.edition_mac
+        if not shown.get_active():
+            was, self.loading = self.loading, True
+            shown.set_active(True)
+            self.loading = was
+
+    def edition_chosen(self, learn_play):
+        if self.loading or learn_play == self.store.is_learn_play:
+            return
+        self.store.show_learn_play(learn_play)
+        self.refresh_library()
+        self.show_page()
 
     def choose_game_folder(self):
         dialog = Gtk.FileChooserNative.new("Choose the RS Re-ARMed game folder (the one with RSMods.ini)", self,
@@ -507,9 +547,7 @@ class App(Gtk.Window):
         """What follows from any change: a mod's switch shown twice, the counts, the keys bound twice, the status."""
         self.draw_switches()
         self.draw_badges()
-        duplicates = self.store.duplicate_keys()
-        for button, section, key, _ in self.key_buttons:
-            self.draw_key_button(button, section, key, (section + "/" + key) in duplicates)
+        self.draw_key_buttons()
         self.set_status()
 
     def draw_switches(self):
@@ -536,15 +574,23 @@ class App(Gtk.Window):
 
     # --- keys --------------------------------------------------------------------------------------------------
     def key_button(self, bind, mod_key=None):
-        """A key binding field: click it and press a key, as in the Windows GUI. Escape cancels, Backspace clears."""
+        """A key binding field: click it and press a key, as in the Windows GUI. Escape cancels, Backspace clears. It
+        waits only while it has the window's focus: a list opened, a text field or anything else that takes the focus
+        ends it, so that a key meant for that isn't taken for the binding."""
         _, section, key, _ = bind
         b = Gtk.Button()
         b.set_size_request(130, -1)
         b.get_style_context().add_class("key-button")
         b.connect("clicked", lambda *_: self.stop_recording() if self.recording is b else self.start_recording(b))
+        b.connect("notify::is-focus", lambda *_: self.recording is b and not b.is_focus() and self.stop_recording())
         b.rejected = False
         self.key_buttons.append((b, section, key, mod_key))
         return b
+
+    def draw_key_buttons(self):
+        duplicates = self.store.duplicate_keys()
+        for button, section, key, _ in self.key_buttons:
+            self.draw_key_button(button, section, key, (section + "/" + key) in duplicates)
 
     def draw_key_button(self, b, section, key, conflict):
         value = self.store.value(section, key)
@@ -566,13 +612,14 @@ class App(Gtk.Window):
 
     def start_recording(self, b):
         self.stop_recording()
+        b.grab_focus()  # (a click has done it; a screen reader's press hasn't)
         self.recording, b.rejected = b, False
         self.after_change()
 
     def stop_recording(self):
         if self.recording is not None:
             self.recording = None
-            self.after_change()
+            self.draw_key_buttons()  # (these alone: it can be in the middle of a click on something else)
 
     def on_key(self, _, event):
         b = self.recording
@@ -700,7 +747,7 @@ class App(Gtk.Window):
 
     def picker(self, text, section, key, options, width=None):
         """A value chosen from a list: (value, label) each; one the list hasn't got is kept, and shown as it is."""
-        combo = no_wheel(Gtk.ComboBoxText())
+        combo = Dropdown()
         current = self.store.value(section, key)
         options = list(options)
         if current not in [v for v, _ in options]:
@@ -853,7 +900,7 @@ class App(Gtk.Window):
         corner = (int(self.store.number("SecondaryMonitorXPosition")), int(self.store.number("SecondaryMonitorYPosition")))
         at = next((str(i) for i, (_, c) in enumerate(found) if c == corner), None)
         other = self.other_position or at is None
-        combo = no_wheel(Gtk.ComboBoxText())
+        combo = Dropdown()
         for i, (name, _) in enumerate(found):
             combo.append(str(i), name)
         combo.append("other", "Other position")

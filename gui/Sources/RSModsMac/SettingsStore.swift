@@ -141,26 +141,45 @@ final class SettingsStore: ObservableObject {
 
     var backupsFolder: URL { gameFolder.appendingPathComponent(ProfileBackups.rootName, isDirectory: true) }
 
-    // Backs up the profiles of both editions (each into its own game folder), off the main thread: when the app opens
-    // with Backup Profile on, and with Back Up Now
+    // How many of the app's backups the edition of a game folder keeps, by its own RSMods.ini as this page would show it
+    // (what the file hasn't got is the default); nil with Backup Profile off there, unless `evenIfOff`. All of them
+    // while the file can't be read: how many are wanted isn't known, and one deleted is gone.
+    private func backupsKept(in folder: URL, evenIfOff: Bool) -> Int? {
+        if folder.path == gameFolder.path {
+            reloadIfChanged()
+            return ProfileBackups.kept(by: unreadable ? nil : ini, evenIfOff: evenIfOff)
+        }
+        let file = folder.appendingPathComponent("RSMods.ini")
+        if let data = try? Data(contentsOf: file) {
+            return ProfileBackups.kept(by: IniDocument(text: String(decoding: data, as: UTF8.self)), evenIfOff: evenIfOff)
+        }
+        let missing = !FileManager.default.fileExists(atPath: file.path)
+        return ProfileBackups.kept(by: missing ? IniDocument() : nil, evenIfOff: evenIfOff)
+    }
+
+    // Backs up the profiles of both editions (each into its own game folder, by its own settings), off the main thread:
+    // when the app opens, those with Backup Profile on, and with Back Up Now both
     func backUpProfiles(evenIfOff: Bool = false) {
-        guard evenIfOff || isOn("BackupProfile") else { return }
-        let folders = [home.appendingPathComponent("game", isDirectory: true), learnPlayFolder]
-            .filter { FileManager.default.fileExists(atPath: $0.path) }
-        let keep = Int(value(Section.guiSettings, "NumberOfBackups")) ?? 50
+        let editions = [("Mac", home.appendingPathComponent("game", isDirectory: true)), ("Learn & Play", learnPlayFolder)]
+            .filter { FileManager.default.fileExists(atPath: $0.1.path) }
+        let keeps = editions.compactMap { name, folder in
+            backupsKept(in: folder, evenIfOff: evenIfOff).map { (name: name, folder: folder, keep: $0) }
+        }
+        guard editions.isEmpty || !keeps.isEmpty else { return }
+        let only = keeps.count < editions.count ? "\(keeps[0].name): " : ""  // (it is off in the other)
         DispatchQueue.global(qos: .utility).async {
             var failed: [String] = []
-            let made = folders.flatMap { folder in
-                ProfileBackups.backUp(gameFolder: folder, keep: keep, failed: { failed.append($0) })
+            let made = keeps.flatMap { edition in
+                ProfileBackups.backUp(gameFolder: edition.folder, keep: edition.keep, failed: { failed.append($0) })
             }
-            let found = folders.contains {
-                !ProfileBackups.saveFolders(steamFolder: ProfileBackups.steamFolder(of: $0)).isEmpty
+            let found = keeps.contains {
+                !ProfileBackups.saveFolders(steamFolder: ProfileBackups.steamFolder(of: $0.folder)).isEmpty
             }
             let status = !failed.isEmpty ? "Couldn't back up the profiles: \(failed[0])"
                 : !made.isEmpty ? "Backed up the profiles (\(made.count) save folder\(made.count == 1 ? "" : "s"))"
                 : !found ? "No profiles found to back up"
                 : "The profiles haven't changed since their last backup"
-            DispatchQueue.main.async { self.status = status }
+            DispatchQueue.main.async { self.status = only + status }
         }
     }
 

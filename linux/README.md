@@ -1,17 +1,23 @@
 # rearmed-mods on Linux
 
-RS Re-ARMed's Linux build (x86-64) runs the Mac game and loads the same mods library, built here from the same
-sources as `rearmed-mods.so`. This folder has what the library takes from macOS and Linux has under another name
-or not at all, and the build.
+RS Re-ARMed's Linux build runs the Mac game, and Learn & Play (the Windows game, translated as on the Mac),
+and both load the same mods library, built here from the same sources as `rearmed-mods.so`: one file, in each
+edition's mods folder, as the Mac's `.dylib` is. This folder has what the library takes from macOS and Linux has
+under another name or not at all, and the build.
 
 It needs RS Re-ARMed's Linux edition, 1.23.0 or later (its first release), which has the mods folder, edit groups,
-mid points and the overlay and render APIs.
+mid points and the overlay and render APIs; Learn & Play needs RS Re-ARMed 1.24.0, the first with Learn & Play on
+Linux.
+
+On arm64 Linux (a beta, from RS Re-ARMed 1.24.0) the same sources build for arm64 (`container-build.sh aarch64`,
+below), with plain `char` signed as on the Mac. The folders, the settings app and `--install` are the same as on x86-64,
+for the Mac game, Learn & Play or both.
 
 ## Build and install
 
 ```sh
 linux/build.sh              # build/linux/rearmed-mods.so
-linux/build.sh --install    # and copy it to ~/.local/share/rs-rearmed/mods (quit the game first)
+linux/build.sh --install    # and copy it into each edition's mods folder (quit the game first)
 ./test.sh                   # the library's tests, and this folder's
 ```
 
@@ -19,8 +25,13 @@ It needs a C compiler and zlib's headers. With FreeType's and fontconfig's heade
 fontconfig`) the mods' text shows; without them the library is built to draw none. Neither library is linked: they
 are looked for when the first text is drawn, so the mods load on a system without them.
 
-The settings are `RSMods.ini` in the game folder (`~/.local/share/rs-rearmed/game`), written with its defaults at
-the first start; the settings app below edits it. `RS_MODS_LOG=1` puts the library's lines in the game's log.
+`--install` copies it into the mods folder of each edition installed in RS Re-ARMed's home
+(`~/.local/share/rs-rearmed`, or `RS_NATIVE_HOME`): `mods/` for the Mac game, `learn-play/mods/` for Learn & Play.
+
+The settings are `RSMods.ini` in the game folder, one for each edition (`~/.local/share/rs-rearmed/game`, and
+`learn-play/game` for Learn & Play), written with its defaults at the first start; the settings app below edits
+them. `RS_MODS_LOG=1` puts the library's lines in the game's log (`logs/last-run.log`, Learn & Play's in
+`learn-play/logs/`).
 
 ## The settings app
 
@@ -29,18 +40,23 @@ linux/gui/rearmed-mods           # the app
 linux/gui/rearmed-mods --menu    # add it to the desktop's applications menu (--no-menu takes it out)
 ```
 
-Re-ARMed Mods as the Mac has it (`gui/`), for Linux: the same pages, mods, labels, settings and keys, in a window
-of the desktop's own (Python 3 with GTK 3, which a Linux desktop has; nothing to build). It installs the library
-built here into RS Re-ARMed's mods folder, updates or removes it, and edits `RSMods.ini`: every change is saved at
-once, the file's comments and unknown keys are kept, and a change made elsewhere is read back. A key is recorded by
-its place on the keyboard, which is what RS Re-ARMed gives the game. F11 and Alt+Enter are RS Re-ARMed's full-screen
-keys on Linux and never reach the game, so the app doesn't record F11, and shows one already in the file in orange.
+Re-ARMed Mods as the Mac has it (`gui/`), for Linux: the same pages, mods, labels, settings and keys, in a window of
+the desktop's own (Python 3 with GTK 3, which a Linux desktop has; nothing to build). It installs the library built
+here into RS Re-ARMed's mods folders (the Mac game's and Learn & Play's, each one installed), updates or removes it,
+and edits `RSMods.ini`: every change is saved at once, the file's comments and unknown keys are kept, and a change
+made elsewhere is read back. A key is recorded by its place on the keyboard, which is what RS Re-ARMed gives the game.
+F11 and Alt+Enter are RS Re-ARMed's full-screen keys on Linux and never reach the game, so the app doesn't record F11,
+and shows one already in the file in orange. Where both games are installed, the switch at the bottom left (**Mac
+game**, **Learn & Play**) goes between the two editions' `RSMods.ini`, as on the Mac; with Learn & Play alone, the app
+opens on its folder and shows no switch. Backup Profile backs up the profiles of both, each into its own game folder
+and by its own `RSMods.ini`.
 
 ## As an AppImage
 
 ```sh
 linux/container-build.sh         # build/linux/Re-ARMed_Mods-<version>-x86_64.AppImage, in a container (podman or docker)
 linux/container-build.sh --test  # the same after ./test.sh in the container, as a release is built
+linux/container-build.sh aarch64 [--test]  # build/linux-aarch64/Re-ARMed_Mods-<version>-aarch64.AppImage, for arm64
 linux/appimage.sh                # the same from this system's build (after linux/build.sh)
 ```
 
@@ -50,18 +66,25 @@ with FreeType's and fontconfig's headers), so the library and the AppImage run o
 newer, as RS Re-ARMed's own AppImage does; `appimage.sh` fetches appimagetool and its runtime once, each a fixed
 release checked against its SHA-256. It uses the system's Python 3 with GTK 3, and FUSE to mount itself (or
 `--appimage-extract-and-run` without). The container is x86-64 on any machine, as the AppImage is (podman or Docker
-on an Apple Silicon Mac emulates it, more slowly), and `appimage.sh` refuses a library built for another machine.
+on an Apple Silicon Mac emulates it, more slowly), or arm64 with `aarch64` (an x86-64 PC emulates it with qemu-user);
+`appimage.sh` makes the AppImage of the library's machine, and refuses a library for any other.
 
 From the AppImage, `--menu` keeps a copy of it in `~/.local/share/rearmed-mods/` and the menu's entry starts that,
 so the download can go; an AppImage opened later while the menu has the app becomes that copy, so the menu starts
-the newest one opened. `--no-menu` takes out the entry, the kept copy and its icon.
+the newest one opened. `--no-menu` takes out the entry, the kept copy and its icon. Without `--menu`, each start writes
+an entry that no menu shows, `~/.local/share/applications/rearmed-mods.desktop`, and the icon, so that KDE Plasma gives
+the window the app's icon; `--no-menu` takes these out too, until the next start.
 
 `gui/catalog.py` is the Mac app's `Catalog.swift` as Python data, and `test_gui.py` holds every list in it to the
 Swift source, and which mods have settings, and the small print under them, to `ModSettings.swift`: a mod added to the
 Mac app and not here fails a test. The settings themselves (keys, ranges, choices) are written in `gui/app.py` as in
-`ModSettings.swift`, and no test compares them. The Mac app's own tests of the settings file, the store, the library
-and the backups run on the Linux modules too. What differs: one edition (no Learn & Play switch); a mod Linux has not
-got (below) keeps its switch, so that one left on in a file from a Mac can be turned off, says so in its row, and
+`ModSettings.swift`, and no test compares them. Their lists are `gui/dropdown.py`'s, RS Re-ARMed's installer's own (its
+`linux/install/rs_dropdown.py`, the same file: change both). The Mac app's own tests of the settings file, the store,
+the library and the backups run on the Linux modules too. What differs: the Mac game's edition is named **Mac game** on
+the switch (the Mac's says Mac), and with Learn & Play alone the app opens on Learn & Play's folder, without the
+switch; where one game has the mods and the other hasn't, the bar at the top names the one without, and Install Mods
+never replaces a newer library (the Mac's calls the first an update, or shows the newer version alone); a mod Linux has
+not got (below) keeps its switch, so that one left on in a file from a Mac can be turned off, says so in its row, and
 shows no settings.
 
 ## What is here
@@ -108,8 +131,36 @@ its line of text over the frame. With Seven-String Guitar and Plain Packages on,
 mid points hooked, and the game goes through the title, the profiles and the main menu into Learn a Song's list. All
 of that with no window and no one playing.
 
+Learn & Play, on the same PC, with a development build of RS Re-ARMed 1.24.0: the settings app on a home with
+Learn & Play alone opens on its folder, installs the library into `learn-play/mods` and writes its `RSMods.ini` (as
+`build.sh --install` does); the game loads the library (`rearmed-mods 0.22.0 loaded on win-x86, 38 mods`), and with
+Seven-String Guitar and Plain Packages on, their 744 edits are written and 171 mid points hooked (34 more the Mac needs
+are none there). It finds the overlay and render APIs, `rs_picture_grade` and the Darwin layer's Core Audio calls, and a
+volume key reaches the mod, which reads the game's mixer and shows its line over the title screen. The colors' rules
+find Learn & Play's textures by their hashes: with Custom String Colors, the renderer logs `a rule found its texture`
+for both note ramps, and its texture log (`RS_GL_TEX_LOG`) has the lanes', gutters' and fret numbers' hashes too, none
+of the Mac game's. With no window and no one playing, and no sound (so Override Input Volume found no device to set).
+
+arm64: `container-build.sh aarch64 --test` on the same PC, in an arm64 container emulated by
+qemu-user, passes the same tests (but for two memory reads qemu-user can't make) and makes the arm64 AppImage. The
+library links to the same 20 names of the runtime as the x86-64 one, and those and the names it looks up are all
+exported by a development build of RS Re-ARMed's arm64 Learn & Play (or its renderer's library). That program loads no
+mod under qemu-user (no system-call filter), so a stand-in for it loaded the library, which asked for the same hook
+points, mid points and edit groups as the x86-64 library does. On arm64 hardware, a Raspberry Pi 5 and an M1
+MacBook Air with Fedora Asahi Remix, Learn & Play loads the arm64 library from its mods folder and is played with it.
+
+The Mac game on that MacBook Air (2026-12-21, a development build of RS Re-ARMed 1.24.0): the arm64 library loads
+(`rearmed-mods 0.22.0 loaded on mac-x64, 38 mods`) and its log is the x86-64 library's with the same saves, settings and
+keys: the same 178 mid points hooked, the same edits, and the same 48 points the Mac game needs no call at. With most
+mods on, the game goes through the profile, Learn a Song and the tuner into a song, on both: Seven-String Guitar and
+Plain Packages, the colors' textures, the timer, the accuracy, Nashville Numbers and the note played on screen, the
+hidden loft, frets and inlays. Pitch Shifter at -2 has the game hear G2 for an A2, and Override Input Volume sets the
+input's level. With no window, no sound and no one playing: the guitar was tones played into a made-up cable. The
+settings app's modules, run there from the AppImage, install into the Mac game, Learn & Play or both.
+
 On GitHub the Tests workflow (`.github/workflows/tests.yml`) runs the same tests with Docker, in the container the
-AppImage is built in, with the settings app's window on a virtual display (Xvfb), and they pass there too.
+AppImage is built in, with the settings app's window on a virtual display (Xvfb), and on x86-64 they pass there too. It
+does the same for arm64 on an arm64 runner, with nothing emulated; the Release workflow builds both AppImages that way.
 
 Played on an Arch desktop (x86-64, NVIDIA's driver): a seven-string chart from RS Extended Range, converted from its
 PC archive (`_rsxr_p.psarc`) to the Mac's (`_rsxr_m.psarc`) by RS Convert, is listed and plays with Seven-String

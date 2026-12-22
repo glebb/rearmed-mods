@@ -11,6 +11,7 @@
 void rsm_log(const char *fmt, ...) { (void)fmt; }
 
 static void write_ini(const char *text) {
+  usleep(20000);  // a file's time moves in steps of up to 10 ms on Linux: a write right after another had the same
   FILE *f = fopen("RSMods.ini", "w");
   fputs(text, f);
   fclose(f);

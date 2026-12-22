@@ -2,11 +2,12 @@
 """The Linux settings app (linux/gui): its lists held to the Mac app's sources (gui/Sources/RSModsMac), the Mac
 app's own tests of the settings file, the store, the library and the backups on the Linux modules, its launcher's menu
 entry, and, where there is GTK and a display, every page of the window made with every mod on, a switch turned, a key
-recorded, the wheel over the controls and a page's place.
+recorded, the wheel over the controls, a list opened and a page's place.
 
     python3 linux/gui/test_gui.py        (test.sh runs it on Linux; the first part runs anywhere)
 """
 import datetime
+import filecmp
 import locale
 import os
 import re
@@ -26,6 +27,7 @@ import catalog  # noqa: E402
 import keys  # noqa: E402
 import library  # noqa: E402
 from ini import IniDocument  # noqa: E402
+import store as store_module  # noqa: E402
 from store import Prefs, SettingsStore  # noqa: E402
 
 SWIFT = os.path.join(HERE, "..", "..", "gui", "Sources", "RSModsMac")
@@ -406,6 +408,131 @@ class TheStore(Folders):
         self.assertEqual(SettingsStore(None, Prefs(self.prefs.path)).game_folder, self.game)  # remembered
         self.assertEqual(st.home, self.home)
 
+    def test_editions(self):
+        lp = os.path.join(self.home, "learn-play", "game")
+        self.assertFalse(self.store().has_other_edition)
+        os.makedirs(lp)
+        st = self.store()
+        self.assertTrue(st.has_other_edition)
+        self.assertFalse(st.is_learn_play)
+        st.show_learn_play(True)
+        self.assertEqual((st.game_folder, st.is_learn_play, st.home), (lp, True, self.home))
+        self.assertEqual(st.ini_path, os.path.join(lp, "RSMods.ini"))  # each edition its own
+        self.assertEqual(SettingsStore(None, Prefs(self.prefs.path)).game_folder, lp)  # remembered
+        self.assertTrue(st.has_other_edition)
+        st.show_learn_play(False)
+        self.assertEqual((st.game_folder, st.is_learn_play), (self.game, False))
+        os.rmdir(self.game)
+        self.assertTrue(st.has_other_edition)   # the one shown is gone: the switch leads to the one there is
+        st.show_learn_play(True)
+        self.assertFalse(st.has_other_edition)  # Learn & Play alone
+
+    def test_a_remembered_game_that_was_removed_opens_on_the_other(self):
+        lp = os.path.join(self.home, "learn-play", "game")
+        os.makedirs(lp)
+        for gone, there in ((lp, self.game), (self.game, lp)):
+            self.prefs.set("GameFolder", gone)
+            os.rmdir(gone)
+            st = SettingsStore(None, self.prefs)
+            self.assertEqual((st.game_folder, st.problem, st.has_other_edition), (there, None, False))
+            os.makedirs(gone)
+            self.assertEqual(SettingsStore(None, self.prefs).game_folder, gone)  # still the one remembered
+        os.rmdir(lp)
+        self.assertEqual(SettingsStore(lp, self.prefs).game_folder, lp)  # one asked for is the one shown
+        os.rmdir(self.game)
+        self.assertIn("wasn't found", SettingsStore(None, self.prefs).problem)  # neither is there
+
+    def test_learn_play_alone_is_the_folder_shown_first(self):
+        old = os.environ.get("RS_NATIVE_HOME")
+        self.addCleanup(lambda: os.environ.__setitem__("RS_NATIVE_HOME", old) if old is not None
+                        else os.environ.pop("RS_NATIVE_HOME", None))
+        os.environ["RS_NATIVE_HOME"] = self.home
+        self.assertEqual(store_module.default_game_folder(), self.game)
+        os.makedirs(os.path.join(self.home, "learn-play", "game"))
+        self.assertEqual(store_module.default_game_folder(), self.game)  # both: the Mac game's
+        os.rmdir(self.game)
+        self.assertEqual(store_module.default_game_folder(), os.path.join(self.home, "learn-play", "game"))
+
+    def test_the_profiles_of_both_editions_are_backed_up(self):
+        lp = os.path.join(self.home, "learn-play", "game")
+        for edition, account in ((self.home, "123"), (os.path.dirname(lp), "456")):
+            remote = os.path.join(edition, "steam", account, "221680", "remote")
+            os.makedirs(remote)
+            with open(os.path.join(remote, "LocalProfiles.json"), "w") as f:
+                f.write("list")
+        os.makedirs(lp, exist_ok=True)
+        out, done = [], threading.Event()
+        SettingsStore(lp, self.prefs).back_up_profiles(even_if_off=True, done=lambda s: (out.append(s), done.set()))
+        self.assertTrue(done.wait(30))
+        self.assertEqual(out[0], "Backed up the profiles (2 save folders)")
+        # each into its own game folder
+        self.assertTrue(os.path.isdir(os.path.join(self.game, backups.ROOT_NAME, "123", backups.TIER_NAME)))
+        self.assertTrue(os.path.isdir(os.path.join(lp, backups.ROOT_NAME, "456", backups.TIER_NAME)))
+
+    def test_each_editions_backups_are_kept_by_its_own_settings(self):
+        lp = os.path.join(self.home, "learn-play", "game")
+        editions = {self.game: os.path.join(self.home, "steam"), lp: os.path.join(self.home, "learn-play", "steam")}
+        save = lambda folder: os.path.join(editions[folder], "123", "221680", "remote")
+        tier = lambda folder: os.path.join(folder, backups.ROOT_NAME, "123", backups.TIER_NAME)
+
+        def back_up(shown, mac, learn_play, mac_has, lp_has, status, even_if_off=False):
+            """Both editions, each with 5 backups, changed profiles and an RSMods.ini: how many each has after it."""
+            shutil.rmtree(self.home)
+            for folder, text in ((self.game, mac), (lp, learn_play)):
+                os.makedirs(save(folder))
+                with open(os.path.join(save(folder), "LocalProfiles.json"), "w") as f:
+                    f.write("list")
+                for day in range(1, 6):
+                    os.makedirs(os.path.join(tier(folder), "2026-01-0%d_10-00-00" % day))
+                if text is UNREADABLE:
+                    os.mkdir(os.path.join(folder, "RSMods.ini"))
+                elif text is not None:
+                    with open(os.path.join(folder, "RSMods.ini"), "w") as f:
+                        f.write(text)
+            out, done = [], threading.Event()
+            SettingsStore(shown, self.prefs).back_up_profiles(even_if_off, lambda s: (out.append(s), done.set()))
+            done.wait(30 if status else 0.2)
+            self.assertEqual((len(backups.backups(tier(self.game))), len(backups.backups(tier(lp))), out),
+                             (mac_has, lp_has, [status] if status else []), (shown, mac, learn_play, even_if_off))
+        UNREADABLE = object()  # (a folder of its name: root can't read that either)
+        ini = lambda switch, keep: "[GUI Settings]\nBackupProfile = %s\nNumberOfBackups = %s\n" % (switch, keep)
+        both = "Backed up the profiles (2 save folders)"
+        one = "%s: Backed up the profiles (1 save folder)"
+        for shown in (self.game, lp):  # the edition shown says nothing about the other
+            back_up(shown, ini("on", 50), ini("on", 2), 6, 2, both)
+            back_up(shown, ini("on", 2), ini("on", 50), 2, 6, both)
+            back_up(shown, ini("off", 2), ini("on", 3), 5, 3, one % "Learn & Play")
+            back_up(shown, ini("on", 3), ini("off", 2), 3, 5, one % "Mac game")
+            back_up(shown, ini("off", 2), ini("off", 2), 5, 5, None)
+            back_up(shown, None, "", 6, 6, both)                           # no file, no key: on, and 50
+            back_up(shown, ini("on", "many"), ini("on", ""), 6, 6, both)   # no number: 50
+            back_up(shown, ini("on", 0), ini("on", -3), 1, 1, both)        # never less than the one just made
+            back_up(shown, ini("on", 2), UNREADABLE, 2, 6, both)           # can't be read: on, and none deleted
+            back_up(shown, UNREADABLE, ini("off", 2), 6, 5, one % "Mac game")
+            # Back Up Now: both, each keeping its own number
+            back_up(shown, ini("off", 2), ini("on", 3), 2, 3, both, True)
+            back_up(shown, ini("on", 3), ini("off", 2), 3, 2, both, True)
+            back_up(shown, ini("off", 4), ini("off", 50), 4, 6, both, True)
+
+    def test_the_backups_kept_are_the_files_as_it_is_now(self):
+        lp = os.path.join(self.home, "learn-play", "game")
+        os.makedirs(lp)
+        st = self.store("[GUI Settings]\nNumberOfBackups = 9\n")
+        self.assertEqual((st.backups_kept(self.game), st.backups_kept(lp)), (9, 50))
+        st.set(catalog.GUI_SETTINGS, "NumberOfBackups", "8")
+        self.assertEqual((st.backups_kept(self.game), st.backups_kept(lp)), (8, 50))
+        for folder, keep in ((self.game, 7), (lp, 6)):  # an editor's or the game's change, not read again yet
+            path = os.path.join(folder, "RSMods.ini")
+            with open(path, "w") as f:
+                f.write("[GUI Settings]\nNumberOfBackups = %d\n" % keep)
+            os.utime(path, (time.time() + 3, time.time() + 3))
+        self.assertEqual((st.backups_kept(self.game), st.backups_kept(lp)), (7, 6))
+        os.makedirs(st.ini_path + ".rearmed-mods-app")  # a change that can't be saved: the number the page shows
+        st.set(catalog.GUI_SETTINGS, "NumberOfBackups", "20")
+        self.assertIn("Couldn't save", st.problem)
+        self.assertEqual((st.backups_kept(self.game), st.backups_kept(lp)), (20, 6))
+        self.assertEqual(st.game_folder, self.game)  # and the edition shown stays
+
     def test_the_tones_the_library_listed(self):
         st = self.store("")
         self.assertEqual(st.profile_tones(), [])
@@ -416,7 +543,15 @@ class TheStore(Folders):
 
 
 class TheLibrary(Folders):
-    """The Mac app's ModsLibraryTests, for the one edition Linux has."""
+    """The Mac app's ModsLibraryTests: the Mac game and Learn & Play."""
+
+    def setUp(self):
+        super().setUp()
+        self.lp_game = os.path.join(self.home, "learn-play", "game")
+        os.makedirs(self.lp_game)
+
+    def lp_installed(self):
+        return os.path.join(self.home, "learn-play", "mods", library.FILE_NAME)
 
     def tagged(self, version, name):
         path = os.path.join(self.tmp, name)
@@ -440,29 +575,129 @@ class TheLibrary(Folders):
         lib.refresh(self.game)
         self.assertEqual(lib.state, (library.NO_BUNDLED, None))
 
-    def test_install_and_remove(self):
+    def test_install_and_remove_cover_both_editions(self):
         lib = self.library()
         lib.refresh(self.game)
         self.assertEqual(lib.state, (library.NOT_INSTALLED, None))
+        self.assertEqual(lib.detail(), "Install them into RS Re-ARMed's mods folders. The settings below work either way.")
         lib.install(self.game)
         self.assertEqual(lib.state, (library.INSTALLED, "0.7.0"))
         self.assertEqual(lib.message, "Installed. Start RS Re-ARMed to use the mods.")
-        self.assertTrue(os.access(self.installed(), os.X_OK))
+        self.assertTrue(os.access(self.installed(), os.X_OK) and os.access(self.lp_installed(), os.X_OK))
         self.assertEqual((lib.title(), lib.kind()), ("Mods 0.7.0 installed", "good"))
-        lib.uninstall(self.game)
+        lib.refresh(self.lp_game)
+        self.assertEqual(lib.state, (library.INSTALLED, "0.7.0"))  # the same from Learn & Play's folder
+        lib.uninstall(self.lp_game)
         self.assertEqual(lib.state, (library.NOT_INSTALLED, None))
+        self.assertFalse(os.path.exists(self.installed()) or os.path.exists(self.lp_installed()))
+
+    def test_only_one_edition_installed(self):
+        shutil.rmtree(os.path.dirname(self.lp_game))
+        lib = self.library()
+        lib.install(self.game)
+        self.assertEqual(lib.state, (library.INSTALLED, "0.7.0"))
+        self.assertEqual(lib.detail(), "RS Re-ARMed loads them at startup. Settings take effect while the game runs.")
+        self.assertFalse(os.path.exists(os.path.join(self.home, "learn-play")))
+        lib.uninstall(self.game)
+        os.rmdir(self.game)
+        os.makedirs(self.lp_game)  # Learn & Play alone
+        lib.refresh(self.lp_game)
+        self.assertEqual(lib.detail(), "Install them into RS Re-ARMed's mods folder. The settings below work either way.")
+        lib.install(self.lp_game)
+        self.assertEqual(lib.state, (library.INSTALLED, "0.7.0"))
+        self.assertTrue(os.path.isfile(self.lp_installed()))
         self.assertFalse(os.path.exists(self.installed()))
+
+    def test_the_other_machines_library_is_not_installed(self):
+        self.addCleanup(setattr, library, "MACHINE", library.MACHINE)
+
+        def built_for(e_machine, name, version="0.7.0"):
+            path = self.tagged(version, name)
+            with open(path, "rb") as f:
+                tag = f.read()
+            with open(path, "wb") as f:
+                f.write(b"\x7fELF" + bytes(14) + bytes([e_machine, 0]) + tag)
+            return path
+
+        x86_64, arm64 = built_for(0x3E, "x86_64.so"), built_for(0xB7, "aarch64.so", "0.6.0")
+        for machine, right, wrong, texts in (
+                ("aarch64", arm64, x86_64, ("This app is for x86-64 PCs", "This PC is arm64. To install the mods, "
+                 "download Re-ARMed_Mods-0.7.0-aarch64.AppImage. The settings below work either way.")),
+                ("x86_64", x86_64, arm64, ("This app is for arm64 PCs", "This PC is x86-64. To install the mods, "
+                 "download Re-ARMed_Mods-0.6.0-x86_64.AppImage. The settings below work either way."))):
+            library.MACHINE = machine
+            lib = library.ModsLibrary(right, lambda: False)
+            lib.install(self.lp_game)
+            self.assertEqual(lib.state[0], library.INSTALLED)
+            lib = library.ModsLibrary(wrong, lambda: False)
+            lib.refresh(self.lp_game)
+            self.assertEqual(lib.state, (library.OTHER_MACHINE, None))
+            lib.install(self.lp_game)
+            self.assertEqual(lib.state, (library.OTHER_MACHINE, None))
+            self.assertEqual((lib.title(), lib.detail(), lib.message, lib.kind()), texts + (None, "warning"))
+            self.assertTrue(filecmp.cmp(self.lp_installed(), right, shallow=False))  # the one that works stays
+        shutil.copy(built_for(0xB7, "newer.so", "0.8.0"), self.lp_installed())  # (a home copied from the other machine)
+        lib = library.ModsLibrary(x86_64, lambda: False)
+        lib.refresh(self.lp_game)
+        self.assertEqual(lib.state, (library.UPDATE_AVAILABLE, "0.8.0"))  # newer, but the game can't load it
+        lib.install(self.lp_game)
+        self.assertTrue(filecmp.cmp(self.lp_installed(), x86_64, shallow=False))
+        library.MACHINE = "arm64"  # (a Mac's name, where the tests run: neither of Linux's two)
+        self.assertIsNone(library.other_machine(x86_64))
+
+    def test_an_edition_without_it_is_named(self):
+        lib = self.library()
+        lib.install(self.game)
+        os.remove(self.lp_installed())
+        lib.refresh(self.game)
+        self.assertEqual((lib.state, lib.kind()), ((library.MISSING, None), "action"))
+        self.assertEqual(lib.title(), "The mods are missing from Learn & Play")
+        self.assertEqual(lib.detail(), "Install version 0.7.0 there too.")
+        os.rename(self.installed(), self.lp_installed())
+        lib.refresh(self.lp_game)
+        self.assertEqual(lib.title(), "The mods are missing from the Mac game")
+        shutil.copy(self.tagged("0.6.0", "old.so"), self.lp_installed())
+        lib.refresh(self.game)
+        self.assertEqual(lib.detail(), "Install version 0.7.0 there, and update Learn & Play from 0.6.0.")
+        lib.install(self.game)
+        self.assertEqual(lib.state, (library.INSTALLED, "0.7.0"))
+
+    def test_an_edition_without_it_beside_a_newer_one(self):
+        lib = self.library()
+        lib.install(self.game)
+        os.remove(self.installed())
+        shutil.copy(self.tagged("0.10.0", "new.so"), self.lp_installed())
+        lib.refresh(self.game)
+        self.assertEqual(lib.title(), "The mods are missing from the Mac game")
+        self.assertEqual(lib.detail(), "Install version 0.7.0 there. Learn & Play keeps its newer 0.10.0.")
+        lib.install(self.game)
+        self.assertEqual((library.version_of(self.installed()), library.version_of(self.lp_installed())),
+                         ("0.7.0", "0.10.0"))
+        self.assertEqual(lib.state, (library.NEWER_INSTALLED, "0.10.0"))
+        os.rename(self.lp_installed(), self.installed())
+        lib.refresh(self.game)
+        self.assertEqual(lib.detail(), "Install version 0.7.0 there. The Mac game keeps its newer 0.10.0.")
 
     def test_an_older_library_is_an_update_and_a_newer_one_never(self):
         lib = self.library()
         os.makedirs(os.path.dirname(self.installed()))
+        os.makedirs(os.path.dirname(self.lp_installed()))
         shutil.copy(self.tagged("0.6.0", "old.so"), self.installed())
+        shutil.copy(self.tagged("0.6.0", "old.so"), self.lp_installed())
         lib.refresh(self.game)
         self.assertEqual(lib.state, (library.UPDATE_AVAILABLE, "0.6.0"))
         self.assertEqual(lib.detail(), "Installed: 0.6.0. Update to this app's version.")
-        shutil.copy(self.tagged("0.10.0", "new.so"), self.installed())
+        shutil.copy(self.tagged("0.7.0", "carried.so"), self.installed())  # the app's in one, an older one in the other
         lib.refresh(self.game)
+        self.assertEqual(lib.state, (library.UPDATE_AVAILABLE, "0.6.0"))
+        shutil.copy(self.tagged("0.6.0", "old.so"), self.installed())
+        shutil.copy(self.tagged("0.10.0", "new.so"), self.lp_installed())  # an older one and a newer one
+        lib.refresh(self.game)
+        self.assertEqual(lib.state, (library.UPDATE_AVAILABLE, "0.6.0"))
+        lib.install(self.game)
+        self.assertEqual(library.version_of(self.lp_installed()), "0.10.0")
         self.assertEqual(lib.state, (library.NEWER_INSTALLED, "0.10.0"))
+        shutil.copy(self.tagged("0.6.0", "old.so"), self.lp_installed())
         shutil.copy(self.tagged("0.7.0", "other-build.so"), self.installed())  # the same version, another file
         lib.refresh(self.game)
         self.assertEqual(lib.state, (library.UPDATE_AVAILABLE, "0.7.0"))
@@ -474,6 +709,18 @@ class TheLibrary(Folders):
         self.assertEqual(lib.message, "Quit RS Re-ARMed first.")
         lib.refresh(self.game)
         self.assertIsNone(lib.message)  # gone once the app looks again
+
+    def test_either_editions_program_running_is_the_game_running(self):
+        seen = []
+        real = library.subprocess.run
+        self.addCleanup(setattr, library.subprocess, "run", real)
+
+        class Done:
+            def __init__(self, code):
+                self.returncode = code
+        library.subprocess.run = lambda argv, **_: (seen.append(argv[-1]), Done(0 if argv[-1] == "rs2014_lp" else 1))[1]
+        self.assertTrue(library.game_running())
+        self.assertEqual(seen, ["rs-rearmed", "rs2014_lp"])
 
     def test_versions(self):
         self.assertTrue(library.is_newer("0.10.0", "0.9.9"))
@@ -594,6 +841,105 @@ class TheLauncher(unittest.TestCase):
         with open(self.kept) as f:
             self.assertEqual(f.read(), "the first")
         self.assertEqual(os.listdir(os.path.dirname(self.kept)), [os.path.basename(self.kept)])
+
+    def start(self, appimage=True):
+        """rearmed-mods (no switch) from the AppImage, or from a checkout, with a python3 that says it was started."""
+        bin_dir = os.path.join(self.tmp, "bin")
+        os.makedirs(bin_dir, exist_ok=True)
+        with open(os.path.join(bin_dir, "python3"), "w") as f:
+            f.write('#!/bin/sh\n[ "$1" = -c ] || echo started\n')
+        os.chmod(os.path.join(bin_dir, "python3"), 0o755)
+        if not os.path.exists(self.appimage):
+            with open(self.appimage, "w") as f:
+                f.write("this one")
+        env = dict(os.environ, XDG_DATA_HOME=self.data, PATH=bin_dir + os.pathsep + os.environ["PATH"])
+        env.pop("APPIMAGE", None)
+        env.pop("APPDIR", None)
+        if appimage:
+            env.update(APPIMAGE=self.appimage, APPDIR=self.appdir)
+        done = subprocess.run(["sh", self.launcher], env=env, capture_output=True, text=True)
+        self.assertEqual((done.returncode, done.stdout), (0, "started\n"), done.stderr)  # (whatever became of the entry)
+        return done
+
+    def read(self, path):
+        with open(path) as f:
+            return f.read()
+
+    def test_a_start_writes_a_hidden_entry_for_the_title_bars_icon(self):
+        # (KWin takes a Wayland window's icon from the entry named as its app id, and from nothing else)
+        self.start()
+        entry = self.read(self.entry)
+        self.assertIn('Exec="%s"' % os.path.realpath(self.appimage), entry)
+        named_icon = os.path.join(self.data, "icons", "hicolor", "scalable", "apps", "rearmed-mods.svg")
+        # (the icon by its file's path: Plasma's taskbar keeps a name it didn't find once for the whole login)
+        for line in ("NoDisplay=true", "Icon=" + named_icon, "StartupWMClass=rearmed-mods"):
+            self.assertIn(line + "\n", entry)
+        self.assertEqual(self.read(named_icon), "<svg/>")
+        self.assertFalse(os.path.exists(self.kept))  # (no copy kept: that is the menu's)
+        self.assertEqual([n for n in os.listdir(os.path.dirname(self.entry)) if n.endswith(".new")], [])
+        with open(os.path.join(self.appdir, "usr", "share", "rearmed-mods", "gui", "icon", "AppIcon.svg"), "w") as f:
+            f.write("<svg>newer</svg>")
+        self.start()
+        self.assertEqual(self.read(named_icon), "<svg>newer</svg>")
+        self.start(appimage=False)  # (from a checkout: the entry starts the script)
+        self.assertIn('Exec="%s"' % os.path.realpath(self.launcher), self.read(self.entry))
+
+    def test_a_hidden_entry_naming_the_icon_by_its_theme_name_is_written_again(self):
+        self.start()
+        entry = self.read(self.entry)
+        named_icon = os.path.join(self.data, "icons", "hicolor", "scalable", "apps", "rearmed-mods.svg")
+        with open(self.entry, "w") as f:  # (as the test builds before wrote it)
+            f.write(entry.replace("Icon=" + named_icon, "Icon=rearmed-mods"))
+        self.start()
+        self.assertEqual(self.read(self.entry), entry)
+
+    def test_the_menus_entry_names_the_icon_by_its_path(self):
+        self.assertEqual(self.menu("the first").returncode, 0)
+        named_icon = os.path.join(self.data, "icons", "hicolor", "scalable", "apps", "rearmed-mods.svg")
+        self.assertIn("Icon=%s\n" % named_icon, self.read(self.entry))
+        self.assertEqual(self.read(named_icon), "<svg/>")
+
+    def test_a_backslash_in_the_icons_path_is_written_as_a_desktop_entry_string(self):
+        self.data = os.path.join(self.tmp, "da\\ta")
+        self.entry = os.path.join(self.data, "applications", "rearmed-mods.desktop")
+        self.start()
+        named_icon = os.path.join(self.data, "icons", "hicolor", "scalable", "apps", "rearmed-mods.svg")
+        self.assertTrue(os.path.exists(named_icon))
+        self.assertIn("Icon=%s\n" % named_icon.replace("\\", "\\\\"), self.read(self.entry))
+
+    def test_a_start_leaves_an_entry_that_is_not_its_own(self):
+        os.makedirs(os.path.dirname(self.entry))
+        with open(self.entry, "w") as f:
+            f.write("[Desktop Entry]\nName=mine\n")
+        self.start()
+        self.assertEqual(self.read(self.entry), "[Desktop Entry]\nName=mine\n")
+        os.remove(self.entry)
+        self.assertEqual(self.menu("the first").returncode, 0)  # the menu's entry replaces the hidden one
+        menu_entry = self.read(self.entry)
+        self.assertNotIn("NoDisplay", menu_entry)
+        self.start()
+        self.assertEqual(self.read(self.entry), menu_entry)
+
+    def test_a_hidden_entry_keeps_no_copy(self):
+        self.start()
+        os.makedirs(os.path.dirname(self.kept))
+        with open(self.kept, "w") as f:  # (left by the menu, whose entry is gone)
+            f.write("the first")
+        self.start()
+        self.assertEqual(self.read(self.kept), "the first")
+        self.assertIn('Exec="%s"' % self.kept, self.read(self.entry))
+
+    def test_a_home_that_cant_be_written_still_starts_the_app(self):
+        os.makedirs(self.data)
+        with open(os.path.join(self.data, "applications"), "w") as f:  # (not a folder)
+            f.write("")
+        self.start()
+        if os.geteuid() != 0:  # (root writes a read-only folder all the same)
+            shutil.rmtree(self.data)
+            os.makedirs(self.data, 0o555)
+            self.addCleanup(os.chmod, self.data, 0o755)
+            self.start()
+            self.assertEqual(os.listdir(self.data), [])
 
 
 class TheScreens(unittest.TestCase):
@@ -749,6 +1095,28 @@ class TheWindow(Folders):
         e.window = None  # (set without a reference of its own: none to give back when the event goes)
         self.settle()
 
+    def click_list(self, c):
+        """A click of the mouse on a list's button."""
+        Gdk = self.app.Gdk
+        for kind in (Gdk.EventType.BUTTON_PRESS, Gdk.EventType.BUTTON_RELEASE):
+            e = Gdk.Event.new(kind)
+            e.button.window, e.button.button = c.button.get_event_window(), 1
+            e.button.x, e.button.y = c.button.get_allocated_width() / 2, c.button.get_allocated_height() / 2
+            e.set_device(Gdk.Display.get_default().get_default_seat().get_pointer())
+            c.button.event(e)
+        self.settle()
+
+    def press(self, name, code):
+        """A key pressed in the window, as GTK gets it: to the window, then to what has the focus."""
+        Gdk = self.app.Gdk
+        e = Gdk.Event.new(Gdk.EventType.KEY_PRESS)
+        e.window = self.window.get_window()
+        e.keyval, e.hardware_keycode = Gdk.keyval_from_name(name), code + 8
+        e.set_device(Gdk.Display.get_default().get_default_seat().get_keyboard())
+        self.window.event(e)
+        e.window = None  # (as in wheel)
+        self.settle()
+
     def labels(self, widget=None):
         """Every text the window shows."""
         out, todo = [], [widget or self.window]
@@ -892,6 +1260,61 @@ class TheWindow(Folders):
         self.assertFalse(w.rows["Fretless"][1].get_active())
         self.assertEqual(w.status_label.get_text(), "RSMods.ini changed outside the app; reloaded")
 
+    def test_the_editions_switch_shows_with_learn_play_and_changes_the_file_shown(self):
+        w, st = self.window, self.window.store
+        self.assertFalse(w.editions.get_visible())  # the Mac game alone: no choice to show
+        lp = os.path.join(self.home, "learn-play", "game")
+        os.makedirs(lp)
+        with open(os.path.join(lp, "RSMods.ini"), "w") as f:
+            f.write("[Toggle Switches]\nFretless = off\n")
+        w.refresh_library()  # (as the window comes forward)
+        self.assertTrue(w.editions.get_visible())
+        self.assertEqual(w.editions.get_tooltip_text(), "Each edition has its own RSMods.ini.")
+        self.assertEqual([b.get_label() for b in w.editions.get_children()], ["Mac game", "Learn & Play"])
+        self.assertTrue(w.edition_mac.get_active())
+        self.show("Highway & Neck")
+        self.assertTrue(w.rows["Fretless"][1].get_active())
+        w.edition_lp.set_active(True)
+        self.settle()
+        self.assertEqual(st.game_folder, lp)
+        self.assertFalse(w.rows["Fretless"][1].get_active())  # Learn & Play's file
+        # (with ~ for the home where the test's folder is in it: Docker's build has /tmp as its home)
+        self.assertEqual(os.path.expanduser(w.folder_label.get_text()), lp)
+        w.rows["Fretless"][1].set_active(True)
+        self.pump()
+        with open(os.path.join(lp, "RSMods.ini")) as f:
+            self.assertIn("Fretless = on", f.read())
+        w.edition_mac.set_active(True)
+        self.settle()
+        self.assertEqual(st.game_folder, self.game)
+        self.assertTrue(w.rows["Fretless"][1].get_active())
+
+    def test_the_bar_offers_the_mods_to_the_edition_without_them(self):
+        carried = os.path.join(self.tmp, "carried.so")
+        with open(carried, "wb") as f:
+            f.write(b"rearmed-mods-version:0.7.0\0")
+        w = self.window
+        w.library = library.ModsLibrary(carried, lambda: False)
+        w.library.install(self.game)
+        os.makedirs(os.path.join(self.home, "learn-play", "game"))
+        w.refresh_library()  # (as the window comes forward)
+        self.assertIn("The mods are missing from Learn & Play", self.labels(w.library_bar))
+        buttons = {b.get_label(): b for b in self.find(w.library_bar, self.Gtk.Button)}
+        self.assertEqual(set(buttons), {"Install Mods", "Remove"})
+        buttons["Install Mods"].clicked()
+        self.assertTrue(os.path.isfile(os.path.join(self.home, "learn-play", "mods", library.FILE_NAME)))
+        self.assertEqual([b.get_label() for b in self.find(w.library_bar, self.Gtk.Button)], ["Remove Mods"])
+
+    def test_learn_play_alone_has_no_editions_switch(self):
+        lp = os.path.join(self.home, "learn-play", "game")
+        os.makedirs(lp)
+        self.window.store.use(lp)
+        self.window.refresh_library()
+        self.assertTrue(self.window.editions.get_visible())
+        shutil.rmtree(self.game)
+        self.window.refresh_library()
+        self.assertFalse(self.window.editions.get_visible())
+
     def test_a_list_that_grows_and_a_number(self):
         w, st = self.window, self.window.store
         w.page = "Songs & Lists"
@@ -974,6 +1397,93 @@ class TheWindow(Folders):
             self.assertEqual(shown(), was, key)
             with open(st.ini_path) as f:
                 self.assertEqual(f.read(), before, key)
+
+    def test_a_list_opens_whole_by_its_button(self):
+        """dropdown.py: every entry of a short list in sight, under the button or above it, and no menu of GTK's (whose
+        scroll arrows covered a list of three under KDE Plasma's theme)."""
+        import dropdown
+        w, st, Gtk = self.window, self.window.store, self.Gtk
+
+        def in_sight(c):
+            bar = c.scroll.get_vadjustment()
+            rows = [r.get_allocation() for r in c.rows.get_children()]
+            return sum(a.y >= bar.get_value() and a.y + a.height <= bar.get_value() + bar.get_page_size() for a in rows)
+        for name, _, _, _ in catalog.CATEGORIES:            # every list of the app is of this kind
+            self.show(name)
+            for c in self.find(w.scroller, Gtk.ComboBoxText):
+                self.assertIsInstance(c, dropdown.Dropdown, name)
+        self.show("Highway & Neck")
+        tunings, colors = self.find(w.rows["ExtendedRange"][0], Gtk.ComboBoxText)
+        page = w.scroller.get_vadjustment()
+        page.set_value(page.get_upper())
+        self.settle()
+        for c, n in ((colors, 3), (tunings, len(catalog.EXTENDED_RANGE_TUNINGS))):
+            self.click_list(c)
+            self.assertTrue(c.popover.get_mapped())
+            self.assertFalse(c.get_property("popup-shown"))  # GTK's own menu stayed shut
+            self.assertEqual(len(c.rows.get_children()), n)
+            whole = not c.scroll.get_vscrollbar().get_mapped()  # (the long one, with a scrollbar if there is no room)
+            self.assertTrue(whole or n > 3)
+            self.assertEqual(in_sight(c) == n, whole)
+            self.assertGreater(in_sight(c), 2)
+            c.close()
+            self.settle()
+            self.assertIsNone(c.popover)
+        self.click_list(colors)
+        colors.rows.get_row_at_index(1).activate()          # ZZ's colors
+        self.settle()
+        self.assertEqual((st.value(catalog.TOGGLES, "CustomStringColors"), colors.popover), ("1", None))
+        self.click_list(tunings)
+        w.show_page()                                       # the page drawn again under an open list (a change elsewhere)
+        self.settle()
+        colors = self.find(w.rows["ExtendedRange"][0], Gtk.ComboBoxText)[1]
+        self.click_list(colors)
+        self.assertTrue(colors.popover.get_mapped())
+
+    def test_a_key_pressed_in_an_open_list_is_not_the_binding_being_recorded(self):
+        w, st, Gtk = self.window, self.window.store, self.Gtk
+        seen = 0
+        for name, _, _, _ in catalog.CATEGORIES:
+            self.show(name)
+            if not w.key_buttons:
+                continue
+            button, section, key, _ = w.key_buttons[0]
+            bound = st.value(section, key)
+            for c in [c for c in self.find(w.scroller, Gtk.ComboBoxText) if c.get_mapped()][:2]:  # (two a page: some have many)
+                for opened in (self.click_list, lambda c: (c.popup(), self.settle())):  # the mouse, a screen reader
+                    button.clicked()
+                    self.assertIs(w.recording, button)
+                    page = w.scroller.get_child().get_child()
+                    w.scroller.get_vadjustment().set_value(c.translate_coordinates(page, 0, 0)[1] - 200)  # in sight
+                    self.settle()
+                    opened(c)
+                    self.assertIsNone(w.recording)
+                    self.assertNotEqual(button.get_label(), "Press a key\u2026")
+                    self.assertTrue(c.popover.get_mapped())
+                    chosen = c.get_active_id()
+                    self.press("Down", 108)                 # the list's
+                    self.assertTrue(c.popover.get_mapped())
+                    self.press("Escape", 1)
+                    self.assertIsNone(c.popover)
+                    self.assertEqual((st.value(section, key), c.get_active_id()), (bound, chosen), (name, key))
+                    seen += 1
+        self.assertGreater(seen, 2)
+
+    def test_a_key_field_waits_only_while_it_has_the_focus(self):
+        w, st = self.window, self.window.store
+        self.show("Highway & Neck")
+        zoom, height = (next(b for b, _, key, _ in w.key_buttons if key == k) for k in ("CameraZoomKey", "CameraHeightKey"))
+        w.search.grab_focus()
+        zoom.clicked()                                      # (as a screen reader presses it: with the focus elsewhere)
+        self.press("j", 36)
+        self.assertEqual((w.recording, st.value(catalog.KEYBINDS, "CameraZoomKey")), (None, "J"))
+        zoom.clicked()
+        height.clicked()                                    # one field at a time
+        self.assertIs(w.recording, height)
+        self.assertEqual(zoom.get_label(), "J")
+        w.search.grab_focus()
+        self.press("z", 44)                                 # typed into the search, not bound
+        self.assertEqual((w.recording, w.search.get_text(), st.value(catalog.KEYBINDS, "CameraHeightKey")), (None, "z", "H"))
 
     def test_a_page_chosen_opens_at_its_top(self):
         w = self.window
