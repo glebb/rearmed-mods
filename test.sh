@@ -35,6 +35,8 @@ fi
 # the Mac app and not to it fails here, and its window where there are GTK 3 and a display (linux/container-build.sh
 # --test gives it a virtual one, where a window test that can't make its window fails)
 python3 "$here/linux/gui/test_gui.py"
+# A release's mod.json and its signature (the signature's tests need OpenSSL 3, and are skipped without it)
+python3 "$here/release/test_mod_json.py"
 
 $cc "$here/tests/test_ini.c" "$here/src/rsmods_ini.c" -o "$out/test_ini"
 # (Sunlight's grades, the same on both: the Mac shows them with Core Image, Linux with RS Re-ARMed's rs_picture_grade)

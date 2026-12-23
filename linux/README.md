@@ -38,6 +38,7 @@ them. `RS_MODS_LOG=1` puts the library's lines in the game's log (`logs/last-run
 ```sh
 linux/gui/rearmed-mods           # the app
 linux/gui/rearmed-mods --menu    # add it to the desktop's applications menu (--no-menu takes it out)
+linux/gui/rearmed-mods --install [--home DIR]   # install the mods with no window, as RS Re-ARMed's installer does
 ```
 
 Re-ARMed Mods as the Mac has it (`gui/`), for Linux: the same pages, mods, labels, settings and keys, in a window of

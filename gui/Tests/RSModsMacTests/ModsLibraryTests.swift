@@ -172,6 +172,55 @@ final class ModsLibraryTests: XCTestCase {
         XCTAssertEqual(getxattr(installedStems.appendingPathComponent("rs-stems").path, "com.apple.quarantine", nil, 0, 0, 0), -1)
     }
 
+    // --install [--home DIR], as RS Re-ARMed's installer runs it
+    private func commandLine(_ library: ModsLibrary, _ arguments: [String]? = nil) -> CommandLineInstall? {
+        CommandLineInstall.run(arguments ?? ["--install", "--home", root.appendingPathComponent("home").path], library: library)
+    }
+
+    func testCommandLineInstall() throws {
+        XCTAssertNil(commandLine(try library(), []), "the app opens")
+        XCTAssertNil(commandLine(try library(), ["-NSShowNonLocalizedStrings", "YES"]))
+        for wrong in [["--install", "--home"], ["--install", "--home", ""], ["--install", "--hom", "x"], ["--install", "x"]] {
+            XCTAssertEqual(commandLine(try library(), wrong)?.status, 2)
+        }
+        XCTAssertFalse(fm.fileExists(atPath: macLibrary.path))
+        let done = commandLine(try library())
+        XCTAssertEqual(done, CommandLineInstall(status: 0, text: "Installed. Start RS Re-ARMed to use the mods."))
+        XCTAssertEqual(ModsLibrary.version(of: macLibrary), "0.7.0")
+        XCTAssertEqual(ModsLibrary.version(of: lpLibrary), "0.7.0")
+        XCTAssertEqual(commandLine(try library())?.status, 0, "again: the same")
+    }
+
+    func testCommandLineInstallRefuses() throws {
+        running = true
+        XCTAssertEqual(commandLine(try library()), CommandLineInstall(status: 1, text: "Quit RS Re-ARMed first."))
+        running = false
+        let elsewhere = root.appendingPathComponent("elsewhere").path
+        XCTAssertEqual(commandLine(try library(), ["--install", "--home", elsewhere]),
+                       CommandLineInstall(status: 1, text: "RS Re-ARMed is not installed in \(elsewhere)."))
+        XCTAssertEqual(commandLine(ModsLibrary(bundled: nil, gameIsRunning: { false }))?.status, 1)
+        try put(Data("old".utf8), at: game.appendingPathComponent("Rocksmith2014.app/Contents/MacOS/Rocksmith2014"))
+        XCTAssertEqual(commandLine(try library())?.status, 1)
+        XCTAssertFalse(fm.fileExists(atPath: macLibrary.path) || fm.fileExists(atPath: lpLibrary.path))
+    }
+
+    func testANewerLibraryStays() throws {
+        try put(tagged("0.8.0"), at: macLibrary)
+        try put(Data("newer helper".utf8), at: installedStems.appendingPathComponent("rs-stems"))
+        let l = try withStems()
+        XCTAssertEqual(commandLine(l), CommandLineInstall(status: 0, text: "Version 0.8.0 is installed, newer than this app's: it stays."))
+        XCTAssertEqual(ModsLibrary.version(of: macLibrary), "0.8.0")
+        XCTAssertEqual(ModsLibrary.version(of: lpLibrary), "0.7.0", "the edition without one gets the app's")
+        XCTAssertEqual(try Data(contentsOf: installedStems.appendingPathComponent("rs-stems")), Data("newer helper".utf8))
+        XCTAssertTrue(warmed.isEmpty)
+    }
+
+    func testAHelperThatIsCurrentIsNotInstalledAgain() throws {
+        XCTAssertEqual(commandLine(try withStems())?.status, 0)
+        XCTAssertEqual(commandLine(try withStems())?.status, 0)
+        XCTAssertEqual(warmed.count, 1)
+    }
+
     func testVersionOrder() {
         XCTAssertTrue(ModsLibrary.isNewer("0.10.0", than: "0.9.0"))
         XCTAssertFalse(ModsLibrary.isNewer("0.7.0", than: "0.7.0"))

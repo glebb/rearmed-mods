@@ -1,0 +1,27 @@
+{
+  "mod": "rearmed-mods",
+  "public_key": "9dkJldKM4aTf4g6Y8iQzjOgzoNjNDSKjbbjGJ7ncBE4=",
+  "after": "0.23.0",
+  "files": [
+    {
+      "system": "macos",
+      "machine": "arm64",
+      "name": "Re-ARMed-Mods-{version}.zip",
+      "app": "Re-ARMed Mods.app",
+      "macos": "13.0",
+      "needs": {"mac": "1.5.1", "learn-play": "1.5.1"}
+    },
+    {
+      "system": "linux",
+      "machine": "x86_64",
+      "name": "Re-ARMed_Mods-{version}-x86_64.AppImage",
+      "needs": {"mac": "1.23.0", "learn-play": "1.24.0"}
+    },
+    {
+      "system": "linux",
+      "machine": "aarch64",
+      "name": "Re-ARMed_Mods-{version}-aarch64.AppImage",
+      "needs": {"mac": "1.24.0", "learn-play": "1.24.0"}
+    }
+  ]
+}

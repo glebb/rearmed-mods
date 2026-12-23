@@ -862,6 +862,7 @@ linux/                   the Linux edition (linux/README.md): what the library t
 tonehost/                rs-tonehost: the add-on that hosts your own plug-in, and its Helix Native setup
 stems/                   rs-stems: the add-on that takes a part out of a song (Song Stems), and how its model is made
 docs/how-it-works.md     how the library works with RS Re-ARMed
+release/                 mod_json.py: a release's mod.json, signed, for RS Re-ARMed's installer (see Releases)
 .github/workflows/       release.yml: builds the app and the AppImages and makes a release (see Releases); tests.yml:
                          runs the tests on every push and pull request (see Tests)
 ```
@@ -964,10 +965,46 @@ that the app has the library, `rs-stems` with its model and Tone Host. On Linux 
 has the library and that it asks for no newer C library than Ubuntu 22.04's; the same on an arm64 runner, with
 `linux/container-build.sh aarch64 --test`. When all three have built, it makes the annotated tag `vX.Y.Z` and the
 release "rearmed-mods X.Y.Z" with `Re-ARMed-Mods-X.Y.Z.zip`, `Re-ARMed_Mods-X.Y.Z-x86_64.AppImage` and
-`Re-ARMed_Mods-X.Y.Z-aarch64.AppImage` as its assets. To the notes it adds each file's SHA-256, and a line that says
+`Re-ARMed_Mods-X.Y.Z-aarch64.AppImage` as its assets, with `mod.json` and its signature. To the notes it adds each file's SHA-256, and a line that says
 what the arm64 AppImage is, unless the notes name that file themselves. It stops when there is a release of that version already. A run
 that failed after it made the tag can be run again, as long as `main` hasn't moved. It builds with the Xcode the
 releases made by hand were built with, 27.2, on GitHub's `xcode-27` image, and its log says which tools it had.
+
+#### mod.json and its signature
+
+`mod.json` is for RS Re-ARMed's installer, which can then offer the mods. It has the version, and each app's file name,
+size and SHA-256, with the oldest RS Re-ARMed it works with. `mod.json.sig` is its signature (Ed25519). The installer
+opens nothing of a release whose signature is wrong or missing.
+
+- [`release/files.json`](release/files.json) lists the files and the oldest versions (`needs`). When the mods stop
+  working with an older RS Re-ARMed, change it there and in [Requirements](#requirements). A version up to `after` gets no `mod.json`: its app has no
+  `--install`.
+- [`release/mod_json.py`](release/mod_json.py) makes, signs and checks the two files. The workflow runs it before it
+  makes the tag.
+- The private key is the secret `MOD_SIGNING_KEY` of the repository's environment `release`. It is in no commit, log or
+  message: whoever has it can make a release that players' installers accept. Its public half is in `files.json`, and
+  RS Re-ARMed's installer has to have the same.
+
+The installer runs the downloaded app with `--install --home DIR` (DIR is RS Re-ARMed's folder), which does what
+**Install Mods** does, with no window. It exits with 0 when every installed game has this version or a newer one, which
+stays; 1 when not, with why on stderr; 2 for arguments it doesn't know. RS Re-ARMed's installer rests on that and on
+`mod.json`'s form, so keep both.
+
+The environment is set up once, in Settings > Environments > `release`: the releasers as required reviewers, deployment
+branches limited to `main`, and the secret, the one line of the key's file
+(`gh secret set MOD_SIGNING_KEY --env release < FILE`).
+
+For a release made by hand, put the three files in a folder, then:
+
+```bash
+release/mod_json.py make DIR
+release/mod_json.py sign DIR --key FILE    # needs OpenSSL 3, not macOS's own openssl
+```
+
+and add `mod.json` and `mod.json.sig` to the release's assets. A new key (`release/mod_json.py keygen FILE`) needs a new
+RS Re-ARMed too: the installers in use trust the old one, and refuse what the new one signs.
+
+#### Song Stems' model
 
 Song Stems' model isn't in the repository. The workflow takes it, compiled, from the release
 [`stems-model`](https://github.com/glebb/rearmed-mods/releases/tag/stems-model) and checks it against a checksum in the

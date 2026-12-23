@@ -6,8 +6,10 @@ recorded, the wheel over the controls, a list opened and a page's place.
 
     python3 linux/gui/test_gui.py        (test.sh runs it on Linux; the first part runs anywhere)
 """
+import contextlib
 import datetime
 import filecmp
+import io
 import locale
 import os
 import re
@@ -18,6 +20,7 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -722,6 +725,51 @@ class TheLibrary(Folders):
         self.assertTrue(library.game_running())
         self.assertEqual(seen, ["rs-rearmed", "rs2014_lp"])
 
+    def command_line(self, *arguments, version="0.7.0", running=False, carried=None):
+        """--install, as RS Re-ARMed's installer runs it: (exit status, stdout, stderr)"""
+        carried = self.tagged(version, "carried.so") if carried is None else carried
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.object(library, "carried", lambda: carried), \
+                mock.patch.object(library.ModsLibrary.__init__, "__defaults__", (None, lambda: running)), \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            try:
+                status = library.main(list(arguments or ("--install", "--home", self.home)))
+            except SystemExit as e:
+                status = e.code
+        return status, out.getvalue(), err.getvalue()
+
+    def test_command_line_install(self):
+        for wrong in (["--install", "--home"], ["--install", "--home", ""], ["--install", "--hom", self.home],
+                      ["--install", "x"], ["--home", self.home]):
+            self.assertEqual(self.command_line(*wrong)[0], 2, wrong)
+        self.assertFalse(os.path.exists(self.installed()))
+        done = (0, "Installed. Start RS Re-ARMed to use the mods.\n", "")
+        self.assertEqual(self.command_line(), done)
+        self.assertEqual([library.version_of(p) for p in (self.installed(), self.lp_installed())], ["0.7.0"] * 2)
+        self.assertEqual(self.command_line(), done)  # again: the same
+
+    def test_command_line_install_refuses(self):
+        self.assertEqual(self.command_line(running=True), (1, "", "Quit RS Re-ARMed first.\n"))
+        elsewhere = os.path.join(self.tmp, "elsewhere")
+        self.assertEqual(self.command_line("--install", "--home", elsewhere),
+                         (1, "", "RS Re-ARMed is not installed in %s.\n" % elsewhere))
+        self.assertEqual(self.command_line(carried="")[0], 1)
+        x86_64 = os.path.join(self.tmp, "x86_64.so")
+        with open(x86_64, "wb") as f:
+            f.write(b"\x7fELF" + b"\0" * 14 + b"\x3e\0" + b"rearmed-mods-version:0.7.0\0")
+        with mock.patch.object(library, "MACHINE", "aarch64"):
+            status, _, err = self.command_line(carried=x86_64)
+        self.assertEqual(status, 1)
+        self.assertIn("Re-ARMed_Mods-0.7.0-aarch64.AppImage", err)
+        self.assertFalse(os.path.exists(self.installed()) or os.path.exists(self.lp_installed()))
+
+    def test_command_line_install_leaves_a_newer_library(self):
+        self.command_line(version="0.8.0")
+        os.remove(self.lp_installed())
+        self.assertEqual(self.command_line(),
+                         (0, "Version 0.8.0 is installed, newer than this app's: it stays.\n", ""))
+        self.assertEqual([library.version_of(p) for p in (self.installed(), self.lp_installed())], ["0.8.0", "0.7.0"])
+
     def test_versions(self):
         self.assertTrue(library.is_newer("0.10.0", "0.9.9"))
         self.assertFalse(library.is_newer("0.7.0", "0.7.0"))
@@ -841,6 +889,26 @@ class TheLauncher(unittest.TestCase):
         with open(self.kept) as f:
             self.assertEqual(f.read(), "the first")
         self.assertEqual(os.listdir(os.path.dirname(self.kept)), [os.path.basename(self.kept)])
+
+    def test_install_needs_no_window_and_writes_no_entry(self):
+        share = os.path.dirname(self.launcher)
+        for name in os.listdir(HERE):
+            if name.endswith(".py"):
+                shutil.copy(os.path.join(HERE, name), share)
+        with open(os.path.join(share, library.FILE_NAME), "wb") as f:
+            f.write(b"\x7fELF...rearmed-mods-version:0.7.0\0")
+        bin_dir = os.path.join(self.tmp, "bin")  # (no game is running, whatever this machine runs)
+        os.makedirs(bin_dir)
+        with open(os.path.join(bin_dir, "pgrep"), "w") as f:
+            f.write("#!/bin/sh\nexit 1\n")
+        os.chmod(os.path.join(bin_dir, "pgrep"), 0o755)
+        home = os.path.join(self.tmp, "a home")
+        os.makedirs(os.path.join(home, "game"))
+        env = dict(os.environ, XDG_DATA_HOME=self.data, PATH=bin_dir + os.pathsep + os.environ["PATH"])
+        done = subprocess.run(["sh", self.launcher, "--install", "--home", home], env=env, capture_output=True, text=True)
+        self.assertEqual((done.returncode, done.stderr), (0, ""))
+        self.assertEqual(library.version_of(os.path.join(home, "mods", library.FILE_NAME)), "0.7.0")
+        self.assertFalse(os.path.exists(self.entry))
 
     def start(self, appimage=True):
         """rearmed-mods (no switch) from the AppImage, or from a checkout, with a python3 that says it was started."""

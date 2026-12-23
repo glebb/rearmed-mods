@@ -1,7 +1,15 @@
 import AppKit
 import SwiftUI
 
+// The app's window, or with --install the install alone (CommandLineInstall.swift)
 @main
+enum Main {
+    @MainActor static func main() {
+        if let done = CommandLineInstall.run(Array(CommandLine.arguments.dropFirst()), library: ModsLibrary()) { done.exit() }
+        RSModsApp.main()
+    }
+}
+
 struct RSModsApp: App {
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
     @StateObject private var store = SettingsStore()

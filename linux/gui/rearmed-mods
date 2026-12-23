@@ -3,6 +3,7 @@
 # (PyGObject), which a Linux desktop has; without them it says which packages to install.
 #   rearmed-mods                 the app
 #   rearmed-mods --menu          add it to the desktop's applications menu (--no-menu takes it out)
+#   rearmed-mods --install [--home DIR]   install the mods with no window, as RS Re-ARMed's installer does (library.py)
 #
 # From the AppImage (linux/appimage.sh; APPIMAGE names its file), the menu's entry starts a copy of it kept in the data
 # folder, so the download can be moved or deleted, and an AppImage opened later while the menu has the app becomes
@@ -75,6 +76,10 @@ END
   if [ -f "$named_icon" ]; then rm -f "$named_icon" && echo "removed: $named_icon"; fi
   rmdir "$(dirname "$kept")" 2>/dev/null  # (the kept copy's folder, when nothing else is in it)
   exit 0 ;;
+--install)
+  # (no GTK asked for, no dialog and no desktop entry: another program runs this)
+  command -v python3 >/dev/null 2>&1 || { echo "rearmed-mods: --install needs Python 3" >&2; exit 1; }
+  exec python3 "$here/library.py" "$@" ;;
 esac
 
 # An AppImage opened while the menu starts a kept copy: the copy becomes this one

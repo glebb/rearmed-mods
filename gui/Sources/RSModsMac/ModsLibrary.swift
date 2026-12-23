@@ -97,6 +97,12 @@ final class ModsLibrary: ObservableObject {
         edition.appendingPathComponent("mods").appendingPathComponent(Self.fileName)
     }
 
+    // The edition has a newer library than the app's: the app leaves it alone
+    private func hasNewer(_ edition: URL) -> Bool {
+        guard let bundledVersion, let there = Self.version(of: installedURL(edition)) else { return false }
+        return Self.isNewer(there, than: bundledVersion)
+    }
+
     private func setHome(gameFolder: URL) {
         let parent = gameFolder.deletingLastPathComponent()
         home = parent.lastPathComponent == "learn-play" ? parent.deletingLastPathComponent() : parent
@@ -137,14 +143,19 @@ final class ModsLibrary: ObservableObject {
         }
     }
 
-    func install(gameFolder: URL) {
+    // Whether every edition has the library after it: the app's, or a newer one, which stays
+    @discardableResult
+    func install(gameFolder: URL) -> Bool {
         setHome(gameFolder: gameFolder)
-        guard let bundled else { return }
-        guard !gameIsRunning() else { message = "Quit RS Re-ARMed first."; return }
+        guard let bundled else { return false }
+        guard !gameIsRunning() else { message = "Quit RS Re-ARMed first."; return false }
         let fm = FileManager.default
         var result: String
+        var done = false
         do {
-            for edition in editions {
+            // Song Stems' helper is one for both editions: a newer library's stays with it
+            let newer = editions.contains(where: hasNewer)
+            for edition in editions where !hasNewer(edition) {
                 let target = installedURL(edition)
                 let dir = target.deletingLastPathComponent()
                 let temp = dir.appendingPathComponent(Self.fileName + ".new")
@@ -161,8 +172,9 @@ final class ModsLibrary: ObservableObject {
                     try fm.moveItem(at: temp, to: target)
                 }
             }
-            let stems = stemsToInstall != nil && !stemsCurrent()
-            try installStems()
+            let stems = !newer && stemsToInstall != nil && !stemsCurrent()
+            if stems { try installStems() }
+            done = true
             result = stems
                 ? "Installed. Song Stems' model is being prepared for the Neural Engine (about 20 seconds); then start RS Re-ARMed."
                 : "Installed. Start RS Re-ARMed to use the mods."
@@ -171,6 +183,7 @@ final class ModsLibrary: ObservableObject {
         }
         refresh(gameFolder: gameFolder)
         message = result
+        return done
     }
 
     func uninstall(gameFolder: URL) {

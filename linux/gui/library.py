@@ -3,12 +3,16 @@ folders: <home>/mods for the Mac game, <home>/learn-play/mods for Learn & Play, 
 edition installed. RS Re-ARMed loads them at startup. The Mac app's ModsLibrary.swift, without Song Stems' helper,
 which is a Mac program.
 """
+import argparse
 import filecmp
 import os
 import platform
 import re
 import shutil
 import subprocess
+import sys
+
+from store import default_home
 
 FILE_NAME = "rearmed-mods.so"
 VERSION_MARKER = b"rearmed-mods-version:"
@@ -151,15 +155,17 @@ class ModsLibrary:
             self.state = (NEWER_INSTALLED, newer[0]) if newer else (INSTALLED, version)
 
     def install(self, game_folder):
+        """Whether every edition has the library after it: the app's, or a newer one, which stays."""
         self._set_home(game_folder)
         if not self.bundled:
-            return
+            return False
         if other_machine(self.bundled):
             self.refresh(game_folder)  # (which says so)
-            return
+            return False
         if self.game_is_running():
             self.message = "Quit RS Re-ARMed first."
-            return
+            return False
+        done = False
         try:
             for edition in self.editions():
                 target = self.installed_path(edition)
@@ -171,10 +177,12 @@ class ModsLibrary:
                 os.chmod(target + ".new", 0o755)
                 os.replace(target + ".new", target)
             result = "Installed. Start RS Re-ARMed to use the mods."
+            done = True
         except OSError as e:
             result = "Install failed: %s" % (e.strerror or e)
         self.refresh(game_folder)
         self.message = result
+        return done
 
     def uninstall(self, game_folder):
         self._set_home(game_folder)
@@ -234,3 +242,36 @@ class ModsLibrary:
         name = self.state[0]
         return "good" if name in (INSTALLED, NEWER_INSTALLED) else "action" if name in (
             NOT_INSTALLED, MISSING, UPDATE_AVAILABLE) else "warning"
+
+
+def main(argv=None):
+    """--install [--home DIR]: what Install Mods does, with no window (and no GTK), for RS Re-ARMed's installer. It exits
+    with 0 when every game in DIR has the mods, this app's version or a newer one, which stays; 1 when not, with why
+    on stderr; 2 for arguments it doesn't know. RS Re-ARMed's installer rests on these: keep them."""
+    parser = argparse.ArgumentParser(prog="rearmed-mods", allow_abbrev=False)
+    parser.add_argument("--install", action="store_true", required=True)
+    parser.add_argument("--home", metavar="DIR", help="RS Re-ARMed's folder (default: %(default)s)", default=default_home())
+    args = parser.parse_args(argv)
+    if not args.home:
+        parser.error("--home needs a folder")  # ("" would be the current one)
+    lib = ModsLibrary()
+    game = os.path.join(os.path.abspath(args.home), "game")
+    lib.refresh(game)
+    if lib.state[0] == NO_REARMED:
+        print("RS Re-ARMed is not installed in %s." % args.home, file=sys.stderr)
+        return 1
+    if lib.state[0] in (NO_BUNDLED, OTHER_MACHINE):
+        print("%s. %s" % (lib.title(), lib.detail()), file=sys.stderr)
+        return 1
+    if not lib.install(game):
+        print(lib.message, file=sys.stderr)
+        return 1
+    if lib.state[0] == NEWER_INSTALLED:
+        print("Version %s is installed, newer than this app's: it stays." % lib.state[1])
+    else:
+        print(lib.message)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

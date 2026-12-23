@@ -1,6 +1,9 @@
 # Builds Re-ARMed Mods from main and makes the release of the version in VERSION: the tests and gui/build-app.sh --zip
 # on macOS, the tests and linux/container-build.sh (the AppImage) on Linux, on x86-64 and on arm64, side by side, then
-# the annotated tag vX.Y.Z and a GitHub release with the zip and the two AppImages as its assets.
+# the annotated tag vX.Y.Z and a GitHub release with the zip and the two AppImages as its assets, and mod.json, which
+# lists them for RS Re-ARMed's installer, with its signature (release/mod_json.py).
+# The signing key is the secret MOD_SIGNING_KEY of the environment "release" (README.md, Releases, says how that is set
+# up); without it a run makes no tag and no release.
 # It is started by hand (Actions > Release > Run workflow), and only by an admin of the repository: the first job stops
 # the run for anyone else, whoever has write access.
 name: Release
@@ -214,7 +217,8 @@ jobs:
     name: Tag and release
     needs: [mac, linux, linux-arm64]
     if: inputs.mode != 'build'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    environment: release
     permissions:
       contents: write
     env:
@@ -234,6 +238,16 @@ jobs:
           pattern: Re-ARMed-Mods-${{ needs.mac.outputs.version }}*
           path: assets
           merge-multiple: true
+
+      # before the tag: a release that can't be signed is none
+      - name: mod.json, signed
+        env:
+          MOD_SIGNING_KEY: ${{ secrets.MOD_SIGNING_KEY }}
+        run: |
+          set -eu
+          release/mod_json.py make assets
+          release/mod_json.py sign assets
+          cat assets/mod.json
 
       - name: Tag and release
         run: |
@@ -283,4 +297,4 @@ jobs:
           } >> "$text"
           [ "$MODE" = draft ] && set -- "$@" --draft
           gh release create "$TAG" -R "$REPO" --verify-tag --title "rearmed-mods $VERSION" --notes-file "$text" "$@" \
-            "$zip" "$appimage" "$arm64"
+            "$zip" "$appimage" "$arm64" assets/mod.json assets/mod.json.sig
