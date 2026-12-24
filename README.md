@@ -50,6 +50,9 @@ not made or endorsed by the RSMods team, and not affiliated with Ubisoft. Rocksm
   released with this library. That RS Re-ARMed moved the
   added strings' lines into a group of their own (`seven_line`), so rearmed-mods 0.18.0 and older lose those lines
   on it: update both together.
+- Custom Tunings, Change Default Tones and Seven-String Guitar's chord diagrams need the RS Re-ARMed after 1.24.0, which
+  puts several mods' changes of the game's files together. With an older one those stay off, the log says so, and the
+  rest works.
 - A third and a fourth player (RS Re-ARMed's **Players**) need RS Re-ARMed 1.24.0 for Seven-String's
   count per player; with an older one the mods are as they were ([With three or four players](#with-three-or-four-players)).
 - Pitch Shifter needs RS Re-ARMed's hook point on the guitar input: the Mac edition has it, Learn & Play from the RS
@@ -431,14 +434,14 @@ What each mod does, its settings, and how it differs from RSMods on Windows.
     C Drop Bb, B Standard, B Drop A, Bb Standard, A Standard, Double Drop D, Open C); the app's Songs & Lists page edits them,
     and Add Common Tunings adds those to a list. A tuning with the same strings as one of the game's takes its place.
   * As RSMods, it adds the tunings to the game's `manifests/tuning.database.json`, and each name to the localization
-    (`localization/maingame.csv`) under an id the file hasn't from 37500 on. RSMods' app writes them into `cache.psarc`;
-    here `cache.psarc` stays as it is, and the library gives the game its own copies of the two archives they are in
-    when the game opens them ([below](#how-it-works)), made again at every start (about a quarter of a second). From
-    the game's next start, as it reads them once. Checked on the Mac: B Standard and C# Drop B songs are named so in
-    the song list.
+    (`localization/maingame.csv`) under an id of its own from 37500 on. RSMods' app writes them into `cache.psarc`;
+    here `cache.psarc` stays as it is, and RS Re-ARMed puts the changes in as the game opens the two archives they are
+    in ([below](#how-it-works)), again at every start (about a quarter of a second). From the game's next start, as it
+    reads them once. Checked on the Mac with 0.23.1 and older, which made the archives themselves: B Standard and C#
+    Drop B songs are named so in the song list.
   * Different: RSMods' app has its own list (with a few more tunings) and no switch; here the list is in
-    `RSMods.ini`, and the switch turns it off without restoring anything. In Learn & Play the library's archives are in
-    its game folder's `Update` folder (`rearmed-mods-cache7.7z`, `rearmed-mods-cache4.7z`), next to RS Re-ARMed's.
+    `RSMods.ini`, and the switch turns it off without restoring anything. It works beside another mod that changes the
+    same archives through RS Re-ARMed. Needs the RS Re-ARMed after 1.24.0.
 
 * **Change Default Tones**
   * The game's default tones, slot 1 of the tone stick when the game loads up (Rhythm, Lead and Bass) and each
@@ -449,6 +452,7 @@ What each mod does, its settings, and how it differs from RSMods on Windows.
     the game folder when the game starts.
   * As RSMods, the game's tone (`manifests/tonemanager.database.json`) takes the saved tone's gear; the emulated bass's
     is left alone, as in RSMods. From the game's next start. The library logs the tones it set; not yet checked by ear.
+    Needs the RS Re-ARMed after 1.24.0.
   * Different: the tone's volume comes with it, so it sounds as it does where you saved it. The Guitarcade games'
     tones are found by their keys.
 
@@ -658,8 +662,9 @@ What each mod does, its settings, and how it differs from RSMods on Windows.
     Windows game. Here the same changes are built into RS Re-ARMed as edits and mid points, and the library switches
     them on when the game starts: in Learn & Play from RS Re-ARMed 1.12.0, on the Mac from 1.13.0. The chord diagrams
     and the headstock are built at each start from your own game files by rs7string's recipes and programs
-    (`data/rs7string`, checked against their hashes); the three rebuilt menu files go in the game folder's `Update`
-    folder (`rearmed-mods-<name>.gfx`).
+    (`data/rs7string`, checked against their hashes). RS Re-ARMed gives the game the three rebuilt menu files, from the
+    RS Re-ARMed after 1.24.0; with an older one the diagrams keep six rows. A menu file whose diagrams another mod has
+    changed already keeps that mod's, and the log says so.
   * Checked in Learn & Play with DotCharter's Ave Mujica chart: seven strings, chord frames over the low B, and
     B STANDARD 7STR in the song list, on the song's page and in the tuner; a six-string song plays as before. Played with
     a guitar (2026-11-09): it works, with the song's chord diagrams and the seven-peg headstock shown.
@@ -780,7 +785,7 @@ Linux:
 
 - **Hook points**, by name: the library runs code before and after some game functions (each frame, key events, Wwise
   audio events, the game's focus, the camera frustum, the Riff Repeater speed conversion, the two-cable check, the tone
-  change, a song list's name, the opening of a game file).
+  change, a song list's name).
 - **The game's own functions and data**, by name: Wwise for speed, volume, seeking and the song position, the UI manager
   for the current menu, the DLC coordinator for enumeration, the color manager for string colors, the game's allocator
   and string destructor for the song list titles.
@@ -792,9 +797,9 @@ Linux:
   and, where RSMods' app edits a profile, the profiles' song lists (More Song Lists), written back as the game writes
   them.
 - **A value in the game's image**, found by what it is: the Non-Stop Play countdown's 10.99 seconds.
-- **The game's archives, given again**: for Custom Tunings and the default tones the library writes its own
-  `cache7.7z` and `cache4.7z` (in `rearmed-mods/` in the game folder, in Learn & Play in `Update/`) from the game's, with
-  the files they change, and gives them to the game when it opens those archives. `cache.psarc` isn't changed.
+- **Edits of the game's files**: for Custom Tunings, the default tones and Seven-String Guitar's chord diagrams the
+  library registers a change of single files with RS Re-ARMed, which puts every mod's changes into the archive or movie
+  the game opens. The game's own archives aren't changed.
 - macOS APIs where Windows ones were used: Core Audio (input volume), ImageIO (screenshots), Core Image (Sunlight), AppKit
   (the window on another screen). On Linux, `linux/` has what the library takes from macOS: FreeType and zlib for the
   text and the screenshots, RS Re-ARMed's own Core Audio layer, its picture grade for Sunlight, and `rs_window_screen` for the
@@ -841,9 +846,9 @@ src/rsmods_files.c, .h   files as the game finds them: RS Re-ARMed's file layer,
 src/rsmods_game_note.c   the note the game hears, from its pitch detection
 src/rsmods_note_stats.c  the player's note counts and the grey-note time
 src/rsmods_profiles.c    the save folder and LocalProfiles.json
-src/rsmods_7z.c, .h      the 7z archives of cache.psarc and their LZMA: read a file, write one again with files changed
+src/rsmods_assets.c, .h  the library's edits of the game's files, registered with RS Re-ARMed
 src/rsmods_cache.c, .h   Custom Tunings' and the default tones' edits of the game's files, a profile's tones
-src/mod_cache.c          the archives the game is given for those two
+src/mod_cache.c          those edits, and the app's list of the profiles' tones
 src/mod_*.c              one file per mod
 src/seven*.c, seven.h    Seven-String Guitar's parts (mod_seven_string.c turns them on)
 src/stems_mix.h          Song Stems' mix of a block, and which .wem a song's bank plays (no game: tested as is)
@@ -935,7 +940,7 @@ doesn't fit; the game then goes on as without the mod:
 - `stems/wwise_vorbis.c`: a song's `.wem`, in `rs-stems`, a process of its own. A header that names an offset past the
   data, a sample rate outside 8 to 192 kHz, or more frames than its packets can hold (or than 2^28) is refused before
   any memory is taken for it.
-- `src/rsmods_7z.c`, `src/rsmods_cache.c`, `src/rsmods_profiles.c`: the game's own `cache.psarc` and your profiles.
+- `src/rsmods_cache.c`, `src/rsmods_profiles.c`: the game's own `cache.psarc` and your profiles.
 - A song's key goes into file names (the score screenshots) only without `/` and `:`.
 
 `rs-stems` is started with none of the game's open files and without a test's key injector in its environment

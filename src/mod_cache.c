@@ -5,44 +5,30 @@
 // localization, localization/maingame.csv in cache4.7z. RSMods' app writes them into the game's cache.psarc, which
 // stays changed until it is restored.
 //
-// Here cache.psarc stays as it is. The game opens cache7.7z and cache4.7z by name through FrontEnd_OpenFile, a hook
-// point (frontend_open_file). At the first of those opens in a run, the library writes its own in rearmed-mods/ in the
-// game folder, again at every start (a quarter of a second, most of it the localization): the game's, with those files
-// changed and every other file's packed bytes as they are (rsmods_7z.c), from RS Re-ARMed's overlay
-// (Update/patcharchives.psarc, which has its menu entries) when that has the archive, else from cache.psarc.
-// Then the game opens those. On the Mac RS Re-ARMed's hook asks for PatchUpdate/<name> through the hook point; in
-// Learn & Play its override opens the overlay itself and the hook sees the name: the library takes either. With both
-// mods off, or nothing to change, the game opens its own as before. A change takes effect at the next start, as the
-// game reads the files once. With RS Re-ARMed's third and fourth player on, the game's cache7.7z is the overlay's
-// players/cache7.7z, which the Mac's hook asks for by that name: the library's is made from that one then.
-//
-// How the game gets them differs. On the Mac the hook opens rearmed-mods/<name> (the game's file system finds a path
-// relative to the game folder on disk) and gives the game that stream, or lets the game open its own when that fails.
-// In Learn & Play a mod can't call FrontEnd_OpenFile (it takes its path in a register of its own, which the runtime's
-// calls don't do), so the hook changes the path the game asked for, as a hook may, to the library's archive in the
-// Update folder: c:\rocksmith2014\update\rearmed-mods-<name>, as the game itself opens the overlay there
-// ("%spatcharchives.psarc" on its update folder, 0x101b297), C:\Rocksmith2014 being the game folder in RS Re-ARMed's
-// drive layout. The archive was just written, so it is there.
+// Here cache.psarc stays as it is. The library registers an edit of each of the three files (rsmods_assets.h), and RS
+// Re-ARMed gives the game the archives with every mod's edits in them, made from the ones it would have opened (its
+// overlay's, with its menu entries, or for three and four players the copy with theirs, else cache.psarc's). With both
+// mods off nothing is registered. A change takes effect at the next start, as the game reads the files once.
 //
 // The tunings are [Custom Tunings]' lines, a name and the strings' semitones. As in RSMods' app, each gets a line of
-// its own in the localization, its name in every language, under an id the file hasn't from 37500 on; its definition
-// is named "$[<id>]<name>". (The tuner's list shows "$[-1]<name>" as the name, but a song's details look the id up and
-// show #-1# for it.) The tones are the profiles' saved tones (CustomTones), by name, as in RSMods' app, whose GearList
-// the game's tone takes; here its Volume too, so it sounds as it does in the profile. The Guitarcade tones are found
-// by their keys. The names of the profiles' tones go to rearmed-mods/tones.txt for the app.
+// its own in the localization, its name in every language, under an id of its own from 37500 on; its definition is named
+// "$[<id>]<name>". (The tuner's list shows "$[-1]<name>" as the name, but a song's details look the id up and show #-1#
+// for it.) The two files are in different archives, which the game opens one after the other, cache7.7z first in the
+// runs looked at: the edit that runs first picks the ids free in its own file, and the other one takes them.
+//
+// The tones are the profiles' saved tones (CustomTones), by name, as in RSMods' app, whose GearList the game's tone
+// takes; here its Volume too, so it sounds as it does in the profile. The Guitarcade tones are found by their keys. The
+// names of the profiles' tones go to rearmed-mods/tones.txt for the app, whichever mods are on.
 #include <dirent.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <strings.h>
 #include <sys/stat.h>
-#include <unistd.h>
 
 #include "rsmods.h"
-#include "rsmods_7z.h"
+#include "rsmods_assets.h"
 #include "rsmods_cache.h"
-#include "rsmods_tuning.h"
 
 #define DIR_NAME "rearmed-mods"
 #define TONES_LIST DIR_NAME "/tones.txt"
@@ -65,38 +51,6 @@ static const struct {
 };
 #define NSLOTS (sizeof SLOTS / sizeof SLOTS[0])
 
-// The archives the library writes, and the game then opens
-enum { CACHE7, CACHE4, NARCHIVES };
-static struct {
-  const char *name;
-  const char *path, *game_path;          // the Mac's: written there, given to the game as that (relative)
-  const char *lp_path, *lp_game_path;    // Learn & Play's: in the Update folder, as the game names it
-  char *guest_path;  // the path the game is given, in memory it can be given
-  int built;
-} g_archives[NARCHIVES] = {
-    {"cache7.7z", DIR_NAME "/cache7.7z", DIR_NAME "/cache7.7z", "Update/rearmed-mods-cache7.7z",
-     "c:\\rocksmith2014\\update\\rearmed-mods-cache7.7z", NULL, 0},
-    {"cache4.7z", DIR_NAME "/cache4.7z", DIR_NAME "/cache4.7z", "Update/rearmed-mods-cache4.7z",
-     "c:\\rocksmith2014\\update\\rearmed-mods-cache4.7z", NULL, 0},
-};
-static int g_learn_play;  // win-x86: the path is changed, not the file opened
-static pthread_once_t g_once = PTHREAD_ONCE_INIT;
-static uint8_t g_key[32];
-
-// RS Re-ARMed's overlay, unless RS_MODS_OVERLAY turns it off (as RS Re-ARMed reads it)
-static int overlay_on(void) {
-  const char *v = getenv("RS_MODS_OVERLAY");
-  return !(v && (v[0] == '0' || v[0] == 'n' || v[0] == 'N' || v[0] == 'f' || v[0] == 'F'));
-}
-
-// RS Re-ARMed's third and fourth player (RS_MODS_PLAYERS 3 or 4, as it reads it): the game's cache7.7z is then the
-// overlay's players/cache7.7z when it has one, with those players' menu pages and the tone manager's four nodes
-static int players_on(void) {
-  const char *v = getenv("RS_MODS_PLAYERS");
-  return v && (v[0] == '3' || v[0] == '4') && !v[1];
-}
-#define PLAYERS_DIR "players/"
-
 static uint8_t *read_file(const char *path, size_t *n) {
   FILE *f = fopen(path, "rb");
   if (!f) return NULL;
@@ -111,16 +65,6 @@ static uint8_t *read_file(const char *path, size_t *n) {
     if (d) *n = (size_t)len;
   }
   fclose(f);
-  return d;
-}
-
-static uint8_t *archive_from(const char *psarc, const char *name, size_t *n) {
-  rsm_psarc *p = rsm_psarc_open(psarc, g_key);
-  if (!p) return NULL;
-  uint8_t *d = NULL;
-  for (int i = 0; i < rsm_psarc_files(p) && !d; i++)
-    if (!strcasecmp(rsm_psarc_name(p, i), name)) d = rsm_psarc_read(p, i, n);
-  rsm_psarc_close(p);
   return d;
 }
 
@@ -208,9 +152,32 @@ static void write_tone_list(const profiles *p) {
   rename(TONES_LIST ".part", TONES_LIST);
 }
 
+// The profiles' tones, with the app's list of them written when a profile is newer than it. An edit asks on whichever
+// thread opens the archive, and the first frame's tick on the game's: one at a time. free_profiles and free after it;
+// NULL without memory.
+static profiles *read_profiles(int decode) {
+  static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
+  profiles *p = calloc(1, sizeof *p);  // large: not on the game thread's stack
+  if (!p) return NULL;
+  pthread_mutex_lock(&lock);
+  load_profiles(p, 0);
+  int list = mtime_of(TONES_LIST) < p->newest;
+  if (decode || list) load_profiles(p, 1);
+  if (list && p->n) {
+    mkdir(DIR_NAME, 0755);
+    write_tone_list(p);
+  }
+  pthread_mutex_unlock(&lock);
+  return p;
+}
+
 // ------------------------------------------------------------------------------------------------
-// The archive
+// The edits
 // ------------------------------------------------------------------------------------------------
+static rsm_tuning g_tunings[MAX_TUNINGS];  // [Custom Tunings], read at the start
+static int g_ntunings;
+static int g_ids;  // the tunings have their ids (RS Re-ARMed never runs two edits at the same time)
+
 static int read_tunings(rsm_tuning *t, int max) {
   int n = 0;
   const char *k, *v;
@@ -223,205 +190,82 @@ static int read_tunings(rsm_tuning *t, int max) {
   return n;
 }
 
-// An archive as the game would open it: RS Re-ARMed's overlay's, else cache.psarc's
-typedef struct {
-  uint8_t *data;
-  rsm_7z *z;
-  const char *from;
-} source;
-
-static int open_source(source *src, const char *name) {
-  size_t n = 0;
-  char why[128] = "";
-  src->from = "Update/patcharchives.psarc";
-  if (overlay_on() && players_on() && !strcasecmp(name, "cache7.7z")) {
-    // cache4.7z, the localization, isn't in players/: the overlay's own is the game's
-    src->data = archive_from(src->from, PLAYERS_DIR "cache7.7z", &n);
-    if (src->data) src->from = "Update/patcharchives.psarc, " PLAYERS_DIR;
+static int edit_tunings(void *user, const uint8_t *in, size_t n, rc_asset_out *out) {
+  (void)user, (void)n;
+  if (!g_ids) rsm_tunings_ids((const char *)in, g_tunings, g_ntunings);
+  char *e = rsm_tunings_edit((const char *)in, g_tunings, g_ntunings);
+  if (!e) {
+    rsm_log("custom tunings: %s isn't as expected", TUNINGS_FILE);
+    return -1;
   }
-  if (!src->data && (!overlay_on() || !(src->data = archive_from(src->from, name, &n))))
-    src->data = archive_from(src->from = "cache.psarc", name, &n);
-  if (src->data && (src->z = rsm_7z_open(src->data, n, why, sizeof why))) return 1;
-  rsm_log("%s: can't be read from %s (%s): the game's own is used", name, src->from, src->data ? why : "not there");
-  return 0;
-}
-
-static void close_source(source *src) {
-  rsm_7z_close(src->z);
-  free(src->data);
-}
-
-// The archive written again with nc files changed, in its place in rearmed-mods/
-static void save(int which, const source *src, int nc, const int *files, const uint8_t *const *data,
-                 const size_t *lens, const char *what) {
-  const char *path = g_archives[which].path;
-  char part[64];
-  size_t out_len = 0;
-  uint8_t *out = nc ? rsm_7z_rewrite(src->z, nc, files, data, lens, &out_len) : NULL;
-  if (!out) return;
-  snprintf(part, sizeof part, "%s.part", path);
-  FILE *f = fopen(part, "wb");
-  int ok = f && fwrite(out, 1, out_len, f) == out_len;
-  if (f && fclose(f)) ok = 0;
-  free(out);
-  if (ok && !rename(part, path)) {
-    g_archives[which].built = 1;
-    rsm_log("%s: %s, from %s", g_archives[which].name, what, src->from);
-  } else {
-    unlink(part);
-    rsm_log("%s: %s can't be written: the game's own is used", g_archives[which].name, path);
-  }
-}
-
-// The tunings' lines in the localization, which gives them their ids
-static void build_localization(rsm_tuning *t, int nt) {
-  source src = {0};
-  if (!open_source(&src, "cache4.7z")) return;
-  int f = rsm_7z_find(src.z, LOCALIZATION_FILE);
-  size_t len = 0, out_len = 0;
-  uint8_t *csv = f >= 0 ? rsm_7z_read(src.z, f, &len) : NULL;
-  char *e = csv ? rsm_localization_add((const char *)csv, len, t, nt, &out_len) : NULL;
-  free(csv);
-  if (e) {
-    char what[64];
-    snprintf(what, sizeof what, "%d tunings' names", nt);
-    const uint8_t *data[] = {(const uint8_t *)e};
-    save(CACHE4, &src, 1, &f, data, &out_len, what);
-  }
-  if (!g_archives[CACHE4].built) {
-    for (int i = 0; i < nt; i++) t[i].id = 0;  // the names as text: right in the tuner's list at least
-    rsm_log("custom tunings: no names in the localization (%s)", e ? "not written" : LOCALIZATION_FILE);
-  }
+  g_ids = 1;
+  rsm_asset_set(out, e, strlen(e));
   free(e);
-  close_source(&src);
-}
-
-static void build(void) {
-  rsm_ini_poll();
-  int tunings_on = rsm_on("CustomTunings"), tones_on = rsm_on("DefaultTones");
-  mkdir(DIR_NAME, 0755);
-  if (g_learn_play) mkdir("Update", 0755);  // the archives' folder there; RS Re-ARMed's overlay is in it when it has one
-  profiles *prof = calloc(1, sizeof *prof);  // large: not on the game thread's stack
-  rsm_tuning *t = calloc(MAX_TUNINGS, sizeof *t);
-  source src = {0};
-  char *edited[2] = {NULL, NULL};
-  int files[2], nc = 0;
-  const uint8_t *data[2];
-  size_t lens[2];
-  char what[160] = "";
-  if (!prof || !t) goto done;
-  load_profiles(prof, 0);
-  if (tones_on || mtime_of(TONES_LIST) < prof->newest) {  // the app's list is older than a profile
-    free_profiles(prof);
-    load_profiles(prof, 1);
-    if (prof->n) write_tone_list(prof);
-  }
-  int nt = tunings_on ? read_tunings(t, MAX_TUNINGS) : 0;
-  if (!nt && !tones_on) goto done;
-  uint64_t a = RC_ADDR(key_psarc_hex);
-  if (!a || !rsm_psarc_key_from_hex((const char *)(uintptr_t)RC_A(a), g_key)) {
-    fprintf(stderr, "[rsmods] the archives' key isn't known on %s: Custom Tunings and the default tones stay off\n",
-            rc_target());
-    goto done;
-  }
-  if (nt) build_localization(t, nt);
-  if (!open_source(&src, "cache7.7z")) goto done;
-  if (nt) {
-    int f = rsm_7z_find(src.z, TUNINGS_FILE);
-    size_t len;
-    uint8_t *json = f >= 0 ? rsm_7z_read(src.z, f, &len) : NULL;
-    char *e = json ? rsm_tunings_edit((const char *)json, t, nt) : NULL;
-    free(json);
-    if (e) {
-      files[nc] = f;
-      data[nc] = (const uint8_t *)(edited[nc] = e);
-      lens[nc++] = strlen(e);
-      snprintf(what + strlen(what), sizeof what - strlen(what), "%d tunings", nt);
-    } else {
-      rsm_log("custom tunings: %s isn't as expected", TUNINGS_FILE);
-    }
-  }
-  if (tones_on) {
-    rsm_tone_change ch[NSLOTS];
-    int nch = 0;
-    for (size_t i = 0; i < NSLOTS; i++) {
-      const char *name = rsm_get("Default Tones", SLOTS[i].setting);
-      if (!name || !*name) continue;
-      const rsm_tone *tone = tone_named(prof, name);
-      if (!tone) {
-        rsm_log("default tones: %s: no tone \"%s\" in the profiles", SLOTS[i].setting, name);
-        continue;
-      }
-      ch[nch++] = (rsm_tone_change){SLOTS[i].key, tone};
-      rsm_log("default tones: %s is \"%s\"", SLOTS[i].setting, name);
-    }
-    int f = rsm_7z_find(src.z, TONES_FILE), applied = 0;
-    size_t len;
-    uint8_t *json = nch && f >= 0 ? rsm_7z_read(src.z, f, &len) : NULL;
-    char *e = json ? rsm_tones_edit((const char *)json, ch, nch, &applied) : NULL;
-    free(json);
-    if (e && applied) {
-      files[nc] = f;
-      data[nc] = (const uint8_t *)(edited[nc] = e);
-      lens[nc++] = strlen(e);
-      snprintf(what + strlen(what), sizeof what - strlen(what), "%s%d tones", *what ? ", " : "", applied);
-    } else {
-      free(e);
-      if (nch) rsm_log("default tones: %s isn't as expected", TONES_FILE);
-    }
-  }
-  save(CACHE7, &src, nc, files, data, lens, what);
-done:
-  for (int i = 0; i < NARCHIVES; i++)
-    if (!g_archives[i].built) unlink(g_archives[i].path);  // none of an earlier start's left to look current
-  free(edited[0]);
-  free(edited[1]);
-  close_source(&src);
-  if (prof) free_profiles(prof);
-  free(prof);
-  free(t);
-}
-
-static int before_open(rc_ctx *c, void *user) {
-  (void)user;
-  OV_ARGS(a, c);
-  uint64_t out = OV_U64(a);
-  const char *path = OV_PTR(a, const char);
-  if (!out || !path) return 0;
-  if (!strncasecmp(path, "patchupdate/", 12)) path += 12;
-  // the Mac: RS Re-ARMed's hook asks for the players' copy first, which the library's was made from
-  if (players_on() && !strncasecmp(path, PLAYERS_DIR, sizeof PLAYERS_DIR - 1) &&
-      !strcasecmp(path + sizeof PLAYERS_DIR - 1, "cache7.7z"))
-    path += sizeof PLAYERS_DIR - 1;
-  int which = -1;
-  for (int i = 0; i < NARCHIVES; i++)
-    if (!strcasecmp(path, g_archives[i].name)) which = i;
-  if (which < 0 || !g_archives[which].guest_path) return 0;
-  pthread_once(&g_once, build);
-  if (!g_archives[which].built) return 0;
-  if (g_learn_play) {
-    rc_mod_set_arg(c, 1, (uint64_t)(uintptr_t)g_archives[which].guest_path);
-    rsm_log("%s: the game opens %s", g_archives[which].name, g_archives[which].path);
-    return 0;
-  }
-  OV_GUEST(frontend_open_file, out, (uint64_t)(uintptr_t)g_archives[which].guest_path);
-  if (!rc_mod_ptr((const void *)(uintptr_t)out)) {
-    rsm_log("%s: the game can't open %s: its own is used", g_archives[which].name, g_archives[which].path);
-    return 0;
-  }
-  ov_ret_u64(c, out);
+  rsm_log("custom tunings: %d tunings", g_ntunings);
   return 1;
 }
 
-__attribute__((constructor)) static void init(void) {
-  g_learn_play = !strcmp(rc_target(), "win-x86");
-  for (int i = 0; i < NARCHIVES; i++) {
-    if (g_learn_play) {
-      g_archives[i].path = g_archives[i].lp_path;
-      g_archives[i].game_path = g_archives[i].lp_game_path;
+// The tunings' lines in the localization
+static int edit_localization(void *user, const uint8_t *in, size_t n, rc_asset_out *out) {
+  (void)user;
+  size_t len = 0;
+  int taken = 0;
+  char *e = rsm_localization_add((const char *)in, n, g_tunings, g_ntunings, &len, &taken);
+  if (!e) return -1;
+  g_ids = 1;
+  rsm_asset_set(out, e, len);
+  free(e);
+  if (taken)
+    rsm_log("custom tunings: %d of the names' ids are other texts in %s: those show the text", taken, LOCALIZATION_FILE);
+  return 1;
+}
+
+static int edit_tones(void *user, const uint8_t *in, size_t n, rc_asset_out *out) {
+  (void)user, (void)n;
+  rsm_tone_change ch[NSLOTS];
+  int nch = 0, applied = 0;
+  profiles *prof = read_profiles(1);
+  if (!prof) return -1;
+  for (size_t i = 0; i < NSLOTS; i++) {
+    const char *name = rsm_get("Default Tones", SLOTS[i].setting);
+    if (!name || !*name) continue;
+    const rsm_tone *tone = tone_named(prof, name);
+    if (!tone) {
+      rsm_log("default tones: %s: no tone \"%s\" in the profiles", SLOTS[i].setting, name);
+      continue;
     }
-    if ((g_archives[i].guest_path = rc_guest_alloc(strlen(g_archives[i].game_path) + 1)))
-      strcpy(g_archives[i].guest_path, g_archives[i].game_path);
+    ch[nch++] = (rsm_tone_change){SLOTS[i].key, tone};
+    rsm_log("default tones: %s is \"%s\"", SLOTS[i].setting, name);
   }
-  rsm_hook("frontend_open_file", before_open, NULL);
+  char *e = nch ? rsm_tones_edit((const char *)in, ch, nch, &applied) : NULL;
+  if (e && applied) {
+    rsm_asset_set(out, e, strlen(e));
+    rsm_log("default tones: %d tones", applied);
+  } else if (nch) {
+    rsm_log("default tones: %s isn't as expected", TONES_FILE);
+  }
+  free(e);
+  free_profiles(prof);
+  free(prof);
+  return !nch ? 0 : applied ? 1 : -1;
+}
+
+// The app's list of the tones, on the first frame
+static void tick(void) {
+  static int done;
+  if (done) return;
+  done = 1;
+  profiles *p = read_profiles(0);
+  if (p) free_profiles(p);
+  free(p);
+}
+
+const rsm_mod rsm_mod_cache = {"cache", tick, NULL, NULL, NULL};
+
+__attribute__((constructor)) static void init(void) {
+  rsm_ini_poll();
+  if (rsm_on("CustomTunings") && (g_ntunings = read_tunings(g_tunings, MAX_TUNINGS)) &&
+      !rsm_asset_edit(TUNINGS_FILE, edit_tunings, NULL))
+    rsm_asset_edit(LOCALIZATION_FILE, edit_localization, NULL);
+  if (rsm_on("DefaultTones")) rsm_asset_edit(TONES_FILE, edit_tones, NULL);
 }

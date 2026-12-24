@@ -246,7 +246,7 @@ static int hex_sha(const char *hex, uint8_t sha[32]) {
 }
 
 // ---- the game files the program runs on, from the game's own archives (rs7string's headstockread.cpp, which reads
-// them through the game's file system; the library reads the archive itself, as mod_cache.c reads cache.psarc)
+// them through the game's file system; the library reads the archive itself)
 // The named files of one archive (malloc'ed, out[i] for names[i]); 1 when all were read
 static int archive_files(const char *psarc, const char *const *names, int n, uint8_t **out, size_t *len) {
   uint8_t key[32];

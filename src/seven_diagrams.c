@@ -22,36 +22,27 @@
 // The movies that draw the diagrams (gfxassets/libs/commonlib.gfx, gfxassets/views/contentpanel.gfx and
 // gfxassets/views/ge_game.gfx in static.psarc) need a class that draws the extra rows. rs7string's recipes make it
 // from the player's own movie: copies of its class tag and rs7string's own bytes, the old and the new tag checked by
-// SHA-256; Learn & Play's movies are the ones they were made for. The game opens a movie through Scaleform's file
-// opener, whose file function (the game's, 0x101a140) opens it through FrontEnd_OpenFile, the hook point
-// frontend_open_file. At the first open of one of the three in a run, the library makes all three from static.psarc
-// (rsm_psarc), each with its class rebuilt, and writes them where the game opens files from disk, as mod_cache.c
-// writes its archives: Update/rearmed-mods-<movie>.gfx, given to the game as c:\rocksmith2014\update\...; on the Mac
-// (whose file function 0x1003c7510 calls FrontEnd_OpenFile the same way) rearmed-mods/<movie>.gfx, which the hook
-// opens through FrontEnd_OpenFile itself, as mod_cache.c does there. When a hash
-// doesn't match (another movie), the game opens its own and the log says why. rs7string instead wraps the opener's
-// vtable slot and gives Scaleform an in-memory file.
+// SHA-256; Learn & Play's movies are the ones they were made for. The library registers an edit of each of the three
+// (rsmods_assets.h), and RS Re-ARMed gives the game the movie with it. When a hash doesn't match (another movie, or one
+// whose class another mod changed before), the edit fails: the game opens the movie without it, and the log says why.
+// rs7string instead wraps the vtable slot of Scaleform's file opener and gives Scaleform an in-memory file.
 //
 // The recipes are compiled in from data/rs7string/chord-diagrams/ (rs7string's three files, MIT: copy instructions
 // over the player's own class tag, its hashes and 78 single new bytes; no bytes of the game's movies).
 //
 // [Seven String] diagrams7 (default 1; rs7string's [chords] diagrams7) is read at start: 0 and the part takes no point and
-// makes no movie, so the game draws six rows. Eight strings: a shape with eight entries (or an eight-string song's T8)
+// edits no movie, so the game draws six rows. Eight strings: a shape with eight entries (or an eight-string song's T8)
 // puts the eighth row's keys (LowFs*) in too, as the seventh's.
 // What rs7string has and this part hasn't: [debug] diagrams_trace (the default is the behaviour), the FileOpener hook
 // (above), compressed movies (refused there too).
 #include <CommonCrypto/CommonDigest.h>
-#include <ctype.h>
 #include <pthread.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <strings.h>
-#include <sys/stat.h>
-#include <unistd.h>
 
-#include "rsmods_tuning.h"
+#include "rsmods_assets.h"
 #include "seven.h"
 
 #define PTR(f, name) ((uint8_t *)(uintptr_t)SEVEN_GET(f, name))
@@ -357,8 +348,6 @@ static void on_tp13(rc_mid_frame *f, void *user) {
 // ---- the movies
 #define MOVIE_LIMIT (16u << 20)  // the largest movie or recipe taken
 #define RECIPE_HEAD 84           // "R7DA" 1 0 0 0, the old and new tag's size, the count of operations, two SHA-256
-#define ARCHIVE "static.psarc"
-#define MOVIE_DIR "rearmed-mods"  // the Mac's folder of the movies, mod_cache.c's
 
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wc23-extensions"
@@ -390,28 +379,16 @@ static const uint8_t RECIPE_GE_GAME[] = {
 #endif
 #pragma clang diagnostic pop
 
-static struct movie {
-  const char *name;     // in the archive, as the game opens it
-  uint16_t sprite;      // the class's sprite
-  const char *path;     // Learn & Play: written there, in the game folder
-  const char *game_path;  // and given to the game so
+static const struct movie {
+  const char *name;  // in static.psarc
+  uint16_t sprite;   // the class's sprite
   const uint8_t *recipe;
   size_t recipe_len;
-  char *guest_path;
-  int built, told;
-  const char *mac_path;  // the Mac: written there and given to the game as that (relative to the game folder, as
-                         // mod_cache.c's archives)
-} g_movies[] = {
-    {"gfxassets/libs/commonlib.gfx", 1103, "Update/rearmed-mods-commonlib.gfx",
-     "c:\\rocksmith2014\\update\\rearmed-mods-commonlib.gfx", NULL, 0, NULL, 0, 0, MOVIE_DIR "/commonlib.gfx"},
-    {"gfxassets/views/contentpanel.gfx", 28, "Update/rearmed-mods-contentpanel.gfx",
-     "c:\\rocksmith2014\\update\\rearmed-mods-contentpanel.gfx", NULL, 0, NULL, 0, 0, MOVIE_DIR "/contentpanel.gfx"},
-    {"gfxassets/views/ge_game.gfx", 26, "Update/rearmed-mods-ge_game.gfx",
-     "c:\\rocksmith2014\\update\\rearmed-mods-ge_game.gfx", NULL, 0, NULL, 0, 0, MOVIE_DIR "/ge_game.gfx"},
+} MOVIES[] = {
+    {"gfxassets/libs/commonlib.gfx", 1103, RECIPE_COMMONLIB, sizeof RECIPE_COMMONLIB},
+    {"gfxassets/views/contentpanel.gfx", 28, RECIPE_CONTENTPANEL, sizeof RECIPE_CONTENTPANEL},
+    {"gfxassets/views/ge_game.gfx", 26, RECIPE_GE_GAME, sizeof RECIPE_GE_GAME},
 };
-static int g_learn_play;  // win-x86: the path the game opens is changed (a mod can't call FrontEnd_OpenFile there)
-#define NMOVIES ((int)(sizeof g_movies / sizeof *g_movies))
-static pthread_once_t g_movies_once = PTHREAD_ONCE_INIT;
 
 static uint32_t le32(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
 static uint16_t le16(const uint8_t *p) { return (uint16_t)(p[0] | p[1] << 8); }
@@ -502,109 +479,31 @@ bad:
   return *why = "the recipe doesn't make the class it promises", NULL;
 }
 
-// Which of the movies a path the game opens is: its name at the path's end, after a '/' or '\' or alone, in any case
-// (rs7string matches the Scaleform url with or without "data/"); -1 for none
-static int movie_of(const char *path) {
-  char s[160];
-  size_t n = strlen(path);
-  if (n < 4 || n >= sizeof s || strcasecmp(path + n - 4, ".gfx")) return -1;
-  for (size_t i = 0; i <= n; i++) s[i] = path[i] == '\\' ? '/' : (char)tolower((unsigned char)path[i]);
-  for (int i = 0; i < NMOVIES; i++) {
-    size_t k = strlen(g_movies[i].name);
-    if (n >= k && !strcmp(s + n - k, g_movies[i].name) && (n == k || s[n - k - 1] == '/')) return i;
+// The movie with the class that draws the extra rows
+static int edit_movie(void *user, const uint8_t *in, size_t n, rc_asset_out *out) {
+  const struct movie *mv = user;
+  if (!seven_on) return 0;  // a later part couldn't start: the guitar keeps six strings
+  const char *why = "";
+  size_t len = 0;
+  uint8_t *e = swap_movie(in, n, mv->recipe, mv->recipe_len, mv->sprite, &len, &why);
+  if (!e) {
+    dlog("%s: %s: no extra rows", mv->name, why);
+    return -1;
   }
-  return -1;
-}
-
-static int write_file(const char *path, const uint8_t *d, size_t n) {
-  char part[128];
-  snprintf(part, sizeof part, "%s.part", path);
-  FILE *f = fopen(part, "wb");
-  int ok = f && fwrite(d, 1, n, f) == n;
-  if (f && fclose(f)) ok = 0;
-  if (ok && !rename(part, path)) return 1;
-  unlink(part);
-  return 0;
-}
-
-// The three movies with the class that draws seven rows, from the player's static.psarc, in the Update folder
-static void build_movies(void) {
-  uint8_t key[32];
-  uint64_t hex = RC_ADDR(key_psarc_hex);
-  rsm_psarc *arc = hex && rsm_psarc_key_from_hex((const char *)(uintptr_t)RC_A(hex), key) ? rsm_psarc_open(ARCHIVE, key)
-                                                                                          : NULL;
-  if (!arc) dlog("%s can't be read: the game's own movies (six rows)", ARCHIVE);
-  mkdir(g_learn_play ? "Update" : MOVIE_DIR, 0755);
-  for (int m = 0; arc && m < NMOVIES; m++) {
-    struct movie *mv = &g_movies[m];
-    uint8_t *data = NULL, *out = NULL;
-    size_t n = 0, out_n = 0;
-    const char *why = "not in the archive";
-    for (int i = 0; i < rsm_psarc_files(arc) && !data; i++)
-      if (!strcasecmp(rsm_psarc_name(arc, i), mv->name)) data = rsm_psarc_read(arc, i, &n);
-    if (data && (out = swap_movie(data, n, mv->recipe, mv->recipe_len, mv->sprite, &out_n, &why)) && !write_file(mv->path, out, out_n))
-      why = "can't be written";
-    else if (out)
-      mv->built = 1;
-    if (mv->built)
-      dlog("%s: the class with the extra rows, %zu -> %zu bytes, in %s", mv->name, n, out_n, mv->path);
-    else
-      dlog("%s: %s: the game's own (six rows)", mv->name, why);
-    free(out);
-    free(data);
-  }
-  if (arc) rsm_psarc_close(arc);
-  for (int m = 0; m < NMOVIES; m++)
-    if (!g_movies[m].built) unlink(g_movies[m].path);  // none of an earlier start's left to look current
-}
-
-// FrontEnd_OpenFile: one of the movies goes to the library's (Learn & Play: the path the game opens, as mod_cache.c
-// gives its archives; a mod can't call the function there)
-static int before_open(rc_ctx *c, void *user) {
-  OV_ARGS(a, c);
-  uint64_t out = OV_U64(a);
-  const char *path = OV_PTR(a, const char);
-  int m = seven_on && out && path ? movie_of(path) : -1;
-  if (m < 0 || !g_movies[m].guest_path) return 0;
-  pthread_once(&g_movies_once, build_movies);
-  if (!g_movies[m].built) return 0;
-  if (g_learn_play) {
-    rc_mod_set_arg(c, 1, (uint64_t)(uintptr_t)g_movies[m].guest_path);
-    if (!__atomic_exchange_n(&g_movies[m].told, 1, __ATOMIC_RELAXED)) dlog("the game opens %s", g_movies[m].path);
-    return 0;
-  }
-  // The Mac: the game's FrontEnd_OpenFile opens the library's movie (a path relative to the game folder) and the game
-  // gets that stream, as mod_cache.c gives its archives; when it fails, the game opens its own
-  OV_GUEST(frontend_open_file, out, (uint64_t)(uintptr_t)g_movies[m].guest_path);
-  if (!rc_mod_ptr((const void *)(uintptr_t)out)) {
-    dlog("the game can't open %s: its own movie (six rows)", g_movies[m].path);
-    return 0;
-  }
-  if (!__atomic_exchange_n(&g_movies[m].told, 1, __ATOMIC_RELAXED)) dlog("the game opens %s", g_movies[m].path);
-  ov_ret_u64(c, out);
+  rsm_asset_set(out, e, len);
+  free(e);
+  dlog("%s: the class with the extra rows, %zu -> %zu bytes", mv->name, n, len);
   return 1;
 }
 
 static void movies_init(void) {
-  const struct {
-    const uint8_t *d;
-    size_t n;
-  } r[] = {{RECIPE_COMMONLIB, sizeof RECIPE_COMMONLIB},
-           {RECIPE_CONTENTPANEL, sizeof RECIPE_CONTENTPANEL},
-           {RECIPE_GE_GAME, sizeof RECIPE_GE_GAME}};
-  g_learn_play = !strcmp(rc_target(), "win-x86");
-  for (int m = 0; m < NMOVIES; m++) {
-    g_movies[m].recipe = r[m].d;
-    g_movies[m].recipe_len = r[m].n;
-    if (!g_learn_play) g_movies[m].path = g_movies[m].game_path = g_movies[m].mac_path;
-    g_movies[m].guest_path = guest_text(g_movies[m].game_path);
-  }
-  if (rsm_hook("frontend_open_file", before_open, NULL)) dlog("no file hook: the game's own movies (six rows)");
+  for (size_t m = 0; m < sizeof MOVIES / sizeof *MOVIES; m++)
+    if (rsm_asset_edit(MOVIES[m].name, edit_movie, (void *)&MOVIES[m])) return;
 }
 
 int seven_diagrams_init(void) {
   // [Seven String] diagrams7 (rs7string's [chords] diagrams7; read at start, as upstream: the movies are made once): off,
-  // none of the part's points is taken and the file hook is not set, so the game draws its six rows
+  // none of the part's points is taken and no movie is edited, so the game draws its six rows
   if (!seven_settings_get()->diagrams7) {
     rsm_log("seven-string: diagrams: diagrams7 is off: the chord diagrams keep the game's six rows");
     return 0;

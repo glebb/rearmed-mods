@@ -81,11 +81,12 @@ static void test_localization(void) {
   CHECK(rsm_tuning_parse("Drop A, low", "-7 -5 -5 -5 -5 -5", &t[1]));
   CHECK(rsm_tuning_parse("Open C", "-4 -2 -2 0 1 0", &t[2]));
   size_t n = 0;
-  char *out = rsm_localization_add(CSV, sizeof CSV - 1, t, 3, &n);
+  int taken = -1;
+  char *out = rsm_localization_add(CSV, sizeof CSV - 1, t, 3, &n, &taken);
   CHECK(out && n == strlen(out));
   if (!out) return;
-  CHECK(t[0].id == 37501 && t[1].id == 37503 && t[2].id == 37504);  // past the ids the file has
-  CHECK(!strncmp(out, CSV, sizeof CSV - 1));                         // the file's lines as they were
+  CHECK(!taken && t[0].id == 37501 && t[1].id == 37503 && t[2].id == 37504);  // past the ids the file has
+  CHECK(!strncmp(out, CSV, sizeof CSV - 1));                                      // the file's lines as they were
   CHECK(!strcmp(out + sizeof CSV - 1,
                 "37501,B Standard,B Standard,B Standard,B Standard,B Standard,B Standard,B Standard,\r\n"
                 "37503,Drop A{C} low,Drop A{C} low,Drop A{C} low,Drop A{C} low,Drop A{C} low,Drop A{C} low,"
@@ -93,10 +94,21 @@ static void test_localization(void) {
                 "37504,Open C,Open C,Open C,Open C,Open C,Open C,Open C,\r\n"));
   free(out);
   // a file without its last line's end gets one first
-  out = rsm_localization_add("1,a,,,,,,,", 10, t, 1, &n);
+  t[0].id = 0;
+  out = rsm_localization_add("1,a,,,,,,,", 10, t, 1, &n, &taken);
   CHECK(out && !strcmp(out, "1,a,,,,,,,\r\n37500,B Standard,B Standard,B Standard,B Standard,B Standard,B Standard,"
                             "B Standard,\r\n"));
   free(out);
+
+  // ids the tuning database's edit gave them: past the ones the file's own tunings have, and used as they are
+  rsm_tunings_ids("{\"A\":\"$[17874]E Standard\",\"B\":\"$[37501]X\",\"C\":\"$[-1]Y\",\"D\":\"$[99999999]Z\",\"E\":\"$[", t, 3);
+  CHECK(t[0].id == 37502 && t[1].id == 37503 && t[2].id == 37504);
+  out = rsm_localization_add(CSV, sizeof CSV - 1, t, 3, &n, &taken);
+  CHECK(out && taken == 1 && !strncmp(out + sizeof CSV - 1, "37503,Drop A{C} low,", 20));  // 37502 is another text
+  CHECK(out && strstr(out, "\r\n37504,Open C,") && !strstr(out, "B Standard"));
+  free(out);
+  rsm_tunings_ids("", t, 1);
+  CHECK(t[0].id == 37500);
 }
 
 static const char PROFILE[] =

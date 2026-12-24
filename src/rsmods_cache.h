@@ -1,6 +1,6 @@
 // What Custom Tunings and the default tones change in the game's files (manifests/tuning.database.json and
 // manifests/tonemanager.database.json of cache7.7z), and the tones of a profile they take. Text in, text out: nothing
-// here touches the game (the tests use it as it is; mod_cache.c puts the files in the game's cache7.7z).
+// here touches the game (the tests use it as it is; mod_cache.c registers the edits with RS Re-ARMed).
 #ifndef RS_RSMODS_CACHE_H
 #define RS_RSMODS_CACHE_H
 
@@ -14,7 +14,7 @@
 typedef struct {
   char name[96];
   int strings[6];  // low string first
-  int id;          // its row in the game's localization (rsm_localization_add), 0 for none
+  int id;          // its row in the game's localization (rsm_tunings_ids, rsm_localization_add), 0 for none
 } rsm_tuning;
 
 // A [Custom Tunings] line: the name, and six numbers (spaces or commas between). 1 if it is one.
@@ -24,10 +24,14 @@ int rsm_tuning_parse(const char *name, const char *value, rsm_tuning *out);
 // same strings, or the same key, gives way to it, as does a later one of these with the same strings or name.
 // malloc'ed; NULL if the file isn't as expected.
 char *rsm_tunings_edit(const char *json, const rsm_tuning *t, int n);
+// The tunings' ids, from the tuning database alone (json, the file or any text): one after the other from 37500 on, past
+// the ids its own tunings are named by there, so those RSMods' app or another mod added keep theirs
+void rsm_tunings_ids(const char *json, rsm_tuning *t, int n);
 // The game's localization (localization/maingame.csv: "id,English,French,Spanish,Italian,German,Japanese,...,", a
 // line a text, CRLF) with a line for each tuning, its name in every language, under an id the file hasn't from 37500
-// on (as RSMods' app picks them), which goes in t[i].id. malloc'ed; NULL without memory.
-char *rsm_localization_add(const char *csv, size_t len, rsm_tuning *t, int n, size_t *out_len);
+// on (as RSMods' app picks them), which goes in t[i].id; or under the one t[i].id has already. *taken: how many of
+// those the file has for another text, which stays (no line then). malloc'ed; NULL without memory.
+char *rsm_localization_add(const char *csv, size_t len, rsm_tuning *t, int n, size_t *out_len, int *taken);
 
 // ------------------------------------------------------------------------------------------------
 // Default tones: tonemanager.database.json's ToneManager.Tones, each with a Key (ToneDefault, ToneDefault_Lead,

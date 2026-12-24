@@ -140,25 +140,22 @@ features for the Mac build, keeping RSMods' settings, names and behaviour:
 - **A value found by what it is.** RSMods' Non-Stop Play timer writes a constant at a known address. Both games read it
   from their mapped image at run time, and each image has that value (10.99f as a double) once: the library scans the
   image for it and writes it.
-- **The game's archives, given again.** RSMods' app changes three of the game's files for Custom Tunings and the
-  default tones by rewriting `cache.psarc`: the tunings (`manifests/tuning.database.json`) and the tones
+- **Edits of the game's files.** RSMods' app changes three of the game's files for Custom Tunings and the default tones
+  by rewriting `cache.psarc`: the tunings (`manifests/tuning.database.json`) and the tones
   (`manifests/tonemanager.database.json`) in `cache7.7z`, and the localization, which names the tunings
-  (`localization/maingame.csv`), in `cache4.7z`. The game opens those archives by name through `FrontEnd_OpenFile`, a
-  hook point (`frontend_open_file`). At the first of those opens in a run, the library writes its own, from RS
-  Re-ARMed's overlay (`Update/patcharchives.psarc`, with its menu entries) when that has the archive, else from
-  `cache.psarc`, and the game opens those instead. They are made again at every start, so a change of the settings or
-  of the overlay is in the next one; it takes about a quarter of a second, most of it the localization. On the Mac they are in `rearmed-mods/` in the game folder: the hook opens one there and gives the
-  game that stream (RS Re-ARMed's hook asks for `PatchUpdate/<name>` through the hook point again, and the library's
-  hook answers that call), and when it can't, the game opens its own. In Learn & Play a mod can't call the function (it
-  takes its path in a register, which the runtime's calls by name refuse), so the hook changes the path the game asked
-  for to the library's archive in `Update/`, `c:\rocksmith2014\update\rearmed-mods-<name>`: the form in which the game
-  opens RS Re-ARMed's overlay there through the same file system (`C:\Rocksmith2014` is the game folder in RS
-  Re-ARMed's drive layout). The archives have one file per folder, each packed with
-  LZMA: the library keeps every other file's packed bytes, unpacks the files it changes (an LZMA decoder after the
-  LZMA specification's) and packs the changed ones as LZMA literals, which any LZMA decoder reads, with the header
-  packed as the game's are. An archive of another shape (a folder of several files, a coder other than LZMA, LZMA2
-  or none) is refused as its header is read, with a line in the log, and the game opens its own. A tuning's name is `$[<id>]<name>` with a localization line of its own: the tuner's list
-  shows `$[-1]<name>` as the text, but a song's details look the id up and show `#-1#`.
+  (`localization/maingame.csv`), in `cache4.7z`. Seven-String Guitar's chord diagrams need three changed movies of
+  `static.psarc`. The library registers an edit of each of those files with RS Re-ARMed (`rc_asset_edit`, the RS Re-ARMed
+  after 1.24.0; looked up by name, in `src/rsmods_assets.c`). When the game first opens the archive or the movie in a
+  run, RS Re-ARMed takes the one the game would have had (its overlay's, with its menu entries, else the game's own),
+  runs the edits of every mod on the files, each on what the one before it made, and has the game open the result.
+  The game's archives aren't written, and a change of the settings or of the overlay is in the next start's. With an
+  RS Re-ARMed that has no such call these mods stay off, with a line in the log.
+  A tuning's name is `$[<id>]<name>` with a localization line of its own: the tuner's list shows `$[-1]<name>` as the
+  text, but a song's details look the id up and show `#-1#`. The tunings and their names are in two archives, so the edit
+  that runs first picks the ids, from 37500 on, past the ones its file has (the tunings', which the game opened first in
+  the runs looked at, past those the tunings there are named by), and the other one takes them. A movie's edit checks
+  the SHA-256 of the class it replaces: when another mod changed that class before, or it is another movie, the edit
+  fails, the log says why, and the movie stays without it.
 - **RSMods.ini** is read with the same keys and defaults, and re-read when it changes.
 
 Each mod's source names the game functions and data it uses; their addresses are in RS Re-ARMed's `tools/targets`.
