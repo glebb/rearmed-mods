@@ -24,13 +24,14 @@ int rsm_tuning_parse(const char *name, const char *value, rsm_tuning *out);
 // same strings, or the same key, gives way to it, as does a later one of these with the same strings or name.
 // malloc'ed; NULL if the file isn't as expected.
 char *rsm_tunings_edit(const char *json, const rsm_tuning *t, int n);
-// The tunings' ids, from the tuning database alone (json, the file or any text): one after the other from 37500 on, past
-// the ids its own tunings are named by there, so those RSMods' app or another mod added keep theirs
+// The tunings' ids, from the tuning database alone (json, the file or any text): one after the other from 39700 on,
+// clear of the ids the game, RSMods' app and RS Re-ARMed use, and past the ids the file's own tunings are named by, so
+// those another mod added keep theirs
 void rsm_tunings_ids(const char *json, rsm_tuning *t, int n);
 // The game's localization (localization/maingame.csv: "id,English,French,Spanish,Italian,German,Japanese,...,", a
-// line a text, CRLF) with a line for each tuning, its name in every language, under an id the file hasn't from 37500
-// on (as RSMods' app picks them), which goes in t[i].id; or under the one t[i].id has already. *taken: how many of
-// those the file has for another text, which stays (no line then). malloc'ed; NULL without memory.
+// line a text, CRLF) with a line for each tuning, its name in every language, under an id the file hasn't from 39700
+// on, which goes in t[i].id; or under the one t[i].id has already. *taken: how many of those the file has for another
+// text, which stays (no line then). malloc'ed; NULL without memory.
 char *rsm_localization_add(const char *csv, size_t len, rsm_tuning *t, int n, size_t *out_len, int *taken);
 
 // ------------------------------------------------------------------------------------------------

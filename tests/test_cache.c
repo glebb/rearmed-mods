@@ -59,9 +59,9 @@ static void test_tunings(void) {
   free(out);
 
   // with ids from the localization, the names are looked up by them
-  t[0].id = 37500;
+  t[0].id = 39700;
   out = rsm_tunings_edit(TUNINGS, t, 1);
-  CHECK(out && strstr(out, "\"B Standard\" : { \"UIName\" : \"$[37500]B Standard\""));
+  CHECK(out && strstr(out, "\"B Standard\" : { \"UIName\" : \"$[39700]B Standard\""));
   free(out);
 
   CHECK(rsm_tunings_edit("{ \"Static\" : { \"Tuner\" : {} } }", t, 1) == NULL);
@@ -72,8 +72,8 @@ static void test_tunings(void) {
 static const char CSV[] =
     "5857,Invite a Friend,,,,,\xe3\x83\x95,,\r\n"
     "37381,This song is in [1] tuning{C} or so.,Fr,Es,It,De,Ja,En,\r\n"
-    "37500,Taken already,,,,,,,\r\n"
-    "37502,Taken too,,,,,,,\r\n";
+    "39700,Taken already,,,,,,,\r\n"
+    "39702,Taken too,,,,,,,\r\n";
 
 static void test_localization(void) {
   rsm_tuning t[3];
@@ -85,30 +85,36 @@ static void test_localization(void) {
   char *out = rsm_localization_add(CSV, sizeof CSV - 1, t, 3, &n, &taken);
   CHECK(out && n == strlen(out));
   if (!out) return;
-  CHECK(!taken && t[0].id == 37501 && t[1].id == 37503 && t[2].id == 37504);  // past the ids the file has
+  CHECK(!taken && t[0].id == 39701 && t[1].id == 39703 && t[2].id == 39704);  // past the ids the file has
   CHECK(!strncmp(out, CSV, sizeof CSV - 1));                                      // the file's lines as they were
   CHECK(!strcmp(out + sizeof CSV - 1,
-                "37501,B Standard,B Standard,B Standard,B Standard,B Standard,B Standard,B Standard,\r\n"
-                "37503,Drop A{C} low,Drop A{C} low,Drop A{C} low,Drop A{C} low,Drop A{C} low,Drop A{C} low,"
+                "39701,B Standard,B Standard,B Standard,B Standard,B Standard,B Standard,B Standard,\r\n"
+                "39703,Drop A{C} low,Drop A{C} low,Drop A{C} low,Drop A{C} low,Drop A{C} low,Drop A{C} low,"
                 "Drop A{C} low,\r\n"
-                "37504,Open C,Open C,Open C,Open C,Open C,Open C,Open C,\r\n"));
+                "39704,Open C,Open C,Open C,Open C,Open C,Open C,Open C,\r\n"));
   free(out);
   // a file without its last line's end gets one first
   t[0].id = 0;
   out = rsm_localization_add("1,a,,,,,,,", 10, t, 1, &n, &taken);
-  CHECK(out && !strcmp(out, "1,a,,,,,,,\r\n37500,B Standard,B Standard,B Standard,B Standard,B Standard,B Standard,"
+  CHECK(out && !strcmp(out, "1,a,,,,,,,\r\n39700,B Standard,B Standard,B Standard,B Standard,B Standard,B Standard,"
                             "B Standard,\r\n"));
   free(out);
 
   // ids the tuning database's edit gave them: past the ones the file's own tunings have, and used as they are
-  rsm_tunings_ids("{\"A\":\"$[17874]E Standard\",\"B\":\"$[37501]X\",\"C\":\"$[-1]Y\",\"D\":\"$[99999999]Z\",\"E\":\"$[", t, 3);
-  CHECK(t[0].id == 37502 && t[1].id == 37503 && t[2].id == 37504);
+  rsm_tunings_ids("{\"A\":\"$[17874]E Standard\",\"B\":\"$[39701]X\",\"C\":\"$[-1]Y\",\"D\":\"$[99999999]Z\",\"E\":\"$[", t, 3);
+  CHECK(t[0].id == 39702 && t[1].id == 39703 && t[2].id == 39704);
   out = rsm_localization_add(CSV, sizeof CSV - 1, t, 3, &n, &taken);
-  CHECK(out && taken == 1 && !strncmp(out + sizeof CSV - 1, "37503,Drop A{C} low,", 20));  // 37502 is another text
-  CHECK(out && strstr(out, "\r\n37504,Open C,") && !strstr(out, "B Standard"));
+  CHECK(out && taken == 1 && !strncmp(out + sizeof CSV - 1, "39703,Drop A{C} low,", 20));  // 39702 is another text
+  CHECK(out && strstr(out, "\r\n39704,Open C,") && !strstr(out, "B Standard"));
   free(out);
   rsm_tunings_ids("", t, 1);
-  CHECK(t[0].id == 37500);
+  CHECK(t[0].id == 39700);
+
+  // a text another mod added at the first id after RSMods' start, and RS Re-ARMed's menu entries: neither is in the way
+  static const char MODDED[] = "37382,USB Microphone,,,,,,,\r\n37500,Another mod's text,,,,,,,\r\n38901,METALFX UPSCALING,,,,,,,\r\n";
+  out = rsm_localization_add(MODDED, sizeof MODDED - 1, t, 1, &n, &taken);
+  CHECK(out && !taken && strstr(out, "\r\n39700,B Standard,"));
+  free(out);
 }
 
 static const char PROFILE[] =

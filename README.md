@@ -434,8 +434,8 @@ What each mod does, its settings, and how it differs from RSMods on Windows.
     C Drop Bb, B Standard, B Drop A, Bb Standard, A Standard, Double Drop D, Open C); the app's Songs & Lists page edits them,
     and Add Common Tunings adds those to a list. A tuning with the same strings as one of the game's takes its place.
   * As RSMods, it adds the tunings to the game's `manifests/tuning.database.json`, and each name to the localization
-    (`localization/maingame.csv`) under an id of its own from 37500 on. RSMods' app writes them into `cache.psarc`;
-    here `cache.psarc` stays as it is, and RS Re-ARMed puts the changes in as the game opens the two archives they are
+    (`localization/maingame.csv`) under an id of its own from 39700 on (RSMods' are from 37500). RSMods' app
+    writes them into `cache.psarc`; here `cache.psarc` stays as it is, and RS Re-ARMed puts the changes in as the game opens the two archives they are
     in ([below](#how-it-works)), again at every start (about a quarter of a second). From the game's next start, as it
     reads them once. Checked on the Mac with 0.23.1 and older, which made the archives themselves: B Standard and C#
     Drop B songs are named so in the song list.

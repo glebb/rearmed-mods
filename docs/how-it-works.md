@@ -152,7 +152,8 @@ features for the Mac build, keeping RSMods' settings, names and behaviour:
   RS Re-ARMed that has no such call these mods stay off, with a line in the log.
   A tuning's name is `$[<id>]<name>` with a localization line of its own: the tuner's list shows `$[-1]<name>` as the
   text, but a song's details look the id up and show `#-1#`. The tunings and their names are in two archives, so the edit
-  that runs first picks the ids, from 37500 on, past the ones its file has (the tunings', which the game opened first in
+  that runs first picks the ids, from 39700 on (clear of the game's, RSMods' app's from 37500 and RS
+  Re-ARMed's from 38901), past the ones its file has (the tunings', which the game opened first in
   the runs looked at, past those the tunings there are named by), and the other one takes them. A movie's edit checks
   the SHA-256 of the class it replaces: when another mod changed that class before, or it is another movie, the edit
   fails, the log says why, and the movie stays without it.

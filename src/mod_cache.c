@@ -11,8 +11,8 @@
 // mods off nothing is registered. A change takes effect at the next start, as the game reads the files once.
 //
 // The tunings are [Custom Tunings]' lines, a name and the strings' semitones. As in RSMods' app, each gets a line of
-// its own in the localization, its name in every language, under an id of its own from 37500 on; its definition is named
-// "$[<id>]<name>". (The tuner's list shows "$[-1]<name>" as the name, but a song's details look the id up and show #-1#
+// its own in the localization, its name in every language, under an id of its own from 39700 on (RSMods'
+// are from 37500, where another mod's may be too); its definition is named "$[<id>]<name>". (The tuner's list shows "$[-1]<name>" as the name, but a song's details look the id up and show #-1#
 // for it.) The two files are in different archives, which the game opens one after the other, cache7.7z first in the
 // runs looked at: the edit that runs first picks the ids free in its own file, and the other one takes them.
 //

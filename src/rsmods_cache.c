@@ -300,7 +300,10 @@ char *rsm_tunings_edit(const char *json, const rsm_tuning *t, int n) {
   return done(&out);
 }
 
-#define LOCALIZATION_FIRST 37500
+// The first id of the tunings' names. The game's texts end at 37382, RSMods' app adds its own from 37500 on, as another
+// mod may, and RS Re-ARMed's menu entries are at 38901 and up. The tunings are named before the localization is seen
+// (mod_cache.c), so an id another text has can't be passed over there: these start where no one else's are.
+#define LOCALIZATION_FIRST 39700
 #define LOCALIZATION_LANGUAGES 7
 #define IDS_MAX (1 << 20)
 
