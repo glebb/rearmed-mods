@@ -42,8 +42,10 @@
 //     Play reads each in place, in one function of its own, just after a point that has the player (RS Re-ARMed's
 //     colours_player18 and 1): the kind's columns 4 and 5 are made that player's there (seven_swap_apply_kind).
 //   - the glow of a lit string (kind 3). The game draws every guitar's with Player 1's colours. The Mac's getter is
-//     called with the string renderer at hand, whose GuitarStrings say what it is (glow_bass). Learn & Play reads it in
-//     place with no point there: in co-op with a guitar, a low B's glow stays the guitar's B string's.
+//     called with the string renderer at hand, whose GuitarStrings say what it is (glow_bass). Learn & Play reads it
+//     in place: at seven_cbglow (RS Re-ARMed after 1.24.0; without it a low B's glow stays the guitar's B string's in
+//     co-op with a guitar) the renderer is there too, and the table's entry is changed, not the string, which the game
+//     takes the brightness by next.
 //
 // What rs7string has and this part hasn't: the check that the game built no manager before the edits (they are on
 // before the game runs here), the D3D ramp copies and their self-check (the render API replaces the texture whole, and
@@ -523,10 +525,12 @@ static int (*g_colour_for)(void);  // RS Re-ARMed's rs_players_colour_for (NULL:
 static int player_shift(int player) {
   return player >= 0 && atomic_load_explicit(&g_shift[player], memory_order_relaxed);
 }
+static int slot(int string, int shift) {
+  return seven_bass_slot(string, shift, atomic_load_explicit(&g_song_swap, memory_order_relaxed),
+                         atomic_load_explicit(&g_slot_high_c, memory_order_relaxed));
+}
 static void remap(rc_mid_frame *f, int shift) {
-  const int string = (int)SEVEN_GET(f, "string");
-  const int to = seven_bass_slot(string, shift, atomic_load_explicit(&g_song_swap, memory_order_relaxed),
-                                 atomic_load_explicit(&g_slot_high_c, memory_order_relaxed));
+  const int string = (int)SEVEN_GET(f, "string"), to = slot(string, shift);
   if (to != string) SEVEN_SET(f, "string", to);
 }
 static int asker(rc_mid_frame *f) {
@@ -534,6 +538,17 @@ static int asker(rc_mid_frame *f) {
 }
 static void cb(rc_mid_frame *f, void *user) {
   if (seven_on) remap(f, player_shift(asker(f)));
+}
+
+// The glow in Learn & Play: the entry in the colour pointers is the mode's first plus the string
+static void cb_glow(rc_mid_frame *f, void *user) {
+  if (!seven_on) return;
+  const int string = (int)SEVEN_GET(f, "string");
+  if (string != SEVEN_SWAP_LOW_B && string != SEVEN_SWAP_HIGH_C) return;
+  const uint8_t *renderer = (const uint8_t *)(uintptr_t)SEVEN_GET(f, "renderer");
+  if (!renderer) return;
+  const int to = slot(string, seven_strings_bass_of(rc_mod_ptr(renderer + RC_OFF(string_renderer_strings))) != 0);
+  if (to != string) SEVEN_SET(f, "entry", (int)SEVEN_GET(f, "entry") + to - string);
 }
 
 // The glow (the Mac): whether the guitar it is drawn for is an extended bass. Its one caller, the string renderer's
@@ -597,6 +612,7 @@ static void in_place_init(void) {
     if ((add ? add(points[i].name, points[i].fn, NULL, -1) : rc_mid_add_name(points[i].name, points[i].fn, NULL)) < 0)
       rsm_log("seven-string: this RS Re-ARMed has no %s: in co-op a bass's low B is %s in the B string's colour",
               points[i].name, i ? "missed" : "hit");
+  seven_mid_optional("seven_cbglow", cb_glow, "a lit low B's glow in its own colour, in co-op");
 }
 
 // Each frame: which player's instrument is built as an extended bass (the guitar manager's, so Emulated Bass too)
