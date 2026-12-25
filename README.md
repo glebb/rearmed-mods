@@ -691,8 +691,8 @@ What each mod does, its settings, and how it differs from RSMods on Windows.
     log names the point.
   * Known limits, as upstream's: in co-op with a guitar and a bass, some parts of the bass use the guitar's colors, the
     low B its B string's and the high C its high e's: the fret wires, scale markers and chord diagram dots, and in Learn
-    & Play the glow of a lit string. On the Mac the chord diagram follows the first player's instrument. A rare wrong
-    tail color on a six-string bass in Riff Repeater; co-op setups made back to back within five seconds. Not upstream's: with a guitar `spacing_*`, a
+    & Play the glow of a lit string with RS Re-ARMed 1.24.0 and older. On the Mac the chord diagram follows the first
+    player's instrument. A rare wrong tail color on a six-string bass in Riff Repeater; co-op setups made back to back within five seconds. Not upstream's: with a guitar `spacing_*`, a
     barre marker of up to six strings keeps the stock length. Parts the Mac can't have are named in the log (`unsupported` in
     RS Re-ARMed's `mids.map`).
   * Songs with more than five arrangements: not this unit's, but RS Re-ARMed's own fix (`RS_MODS_ARRANGEMENTS`): the
@@ -721,9 +721,9 @@ Play. The mods are made for two; this is what they do with more:
 - **Remove Skyline** takes the skyline off in a Multiplayer song too (with `ToggleSkylineWhen = song`), with any
   number of players.
 - **Seven-String Guitar** builds each player's guitar or bass with their own chart's count. A five- or six-string
-  bass's low B and high C have their own colors for every player: the string, its notes, and a hit or miss on it. In
-  Learn & Play the glow of those two strings still uses the guitar's colors when somebody in the song plays a guitar.
-  In Learn & Play with three or four players, the hit and miss colors need an RS Re-ARMed newer than 1.24.0.
+  bass's low B and high C have their own colors for every player: the string, its glow, its notes, and a hit or miss
+  on it. In Learn & Play some of this needs an RS Re-ARMed newer than 1.24.0: the glow when somebody in the song plays
+  a guitar, and the hit and miss colors with three or four players.
   For players 1 and 2 only: Tone_E to Tone_Z, the low B's bend hold, the tuner's peg colors. If a third or fourth
   player's colorblind setting is neither Player 1's nor Player 2's, their strings 7 and 8 may have no color, and their
   bass's low B and high C the guitar's.

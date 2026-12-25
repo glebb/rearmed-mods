@@ -186,9 +186,9 @@ on an extended bass's low B is the stock green, as before. Not yet: a lasting `p
 ## Since then
 
 An extended bass's low B and high C have their own colours for players 3 and 4 too, and for every player also where
-the note is hit or missed and, on the Mac, in the lit string's glow (`src/seven_colours.c`). Left: that glow in Learn
-& Play, which reads it in place, with Player 1's colours for every guitar (`0x10c5076`, the string renderer in `ebx`,
-the string in `edx`). It needs a mid point there from RS Re-ARMed.
+the note is hit or missed and in the lit string's glow (`src/seven_colours.c`). Learn & Play reads the glow in place,
+with Player 1's colours for every guitar: it is set at RS Re-ARMed's mid point `seven_cbglow`, which 1.24.0 lacks. The
+glow stays the guitar's colour there.
 Learn & Play's hit and MISS colours with three or four players need an RS Re-ARMed that has `rc_mid_add_order`; with
 1.24.0 they are the stock ones once a third or fourth player's instrument has been made. Four players played it on both
-editions, 2026-12-25 (Learn & Play with an RS Re-ARMed that has the order).
+editions, 2026-12-25 (Learn & Play with an RS Re-ARMed that has the order, and again with the glow's point).
