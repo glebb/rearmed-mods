@@ -34,6 +34,7 @@ typedef struct {
 typedef struct {
   int swapped;                // the tables of `owner` show the swap
   const void *owner;          // whose (a new manager has stock columns 4 and 5 of its own)
+  int first, last;            // the kinds it is in
   // [0] column 4 (the low B), [1] column 5 (the high C): what the swap replaced and what it wrote
   uint64_t saved_ptr[2][SEVEN_SWAP_MODES][SEVEN_SWAP_KINDS], swapped_ptr[2][SEVEN_SWAP_MODES][SEVEN_SWAP_KINDS];
   uint32_t saved_uv[2][SEVEN_SWAP_MODES][SEVEN_SWAP_KINDS], swapped_uv[2][SEVEN_SWAP_MODES][SEVEN_SWAP_KINDS];
@@ -46,21 +47,37 @@ typedef struct {
 // Per player, the game's colour getters are given another string instead: for a player whose instrument is built as an
 // extended bass (`shift`), the low B (string 4) asks for column 6, and with `high_c` the high C (string 5) for column
 // 4, a guitar's B string, unless the song-wide swap already shows that in column 5 (`song_swap`). Other strings, and
-// every string of a guitar or a four-string bass, keep their own column. The same kinds as rs7string's three getters:
-// 1 and 2 (the string lines), 15, 16 and 17 (the notes, sustains, neck targets and chord notes); the Mac reads every
-// kind through one getter and is held to these (seven_bass_slot_kind).
+// every string of a guitar or a four-string bass, keep their own column. The kinds of rs7string's three getters:
+// 1 and 2 (the string lines), 15, 16 and 17 (the notes, sustains, neck targets and chord notes); and three rs7string
+// hasn't: 3 (the glow of a string that is lit), 12 (what is shown of a note that was hit) and 13 (of a missed one: the
+// MISS text, the note and its sustain at the string). The Mac reads every kind through one getter and is held to these
+// (seven_bass_slot_kind). It asks for the glow as Player 1 whoever's string it is, so that one goes by the guitar
+// instead (seven_colours.c).
 static inline int seven_bass_slot(int string, int shift, int song_swap, int high_c) {
   if (!shift) return string;
   if (string == SEVEN_SWAP_LOW_B) return SEVEN_SWAP_SOURCE;
   if (string == SEVEN_SWAP_HIGH_C && high_c && !song_swap) return SEVEN_SWAP_LOW_B;
   return string;
 }
-static inline int seven_bass_slot_kind(int kind) { return kind == 1 || kind == 2 || (kind >= 15 && kind <= 17); }
+enum { SEVEN_SLOT_GLOW = 3, SEVEN_SLOT_HIT = 12, SEVEN_SLOT_MISS = 13 };
+static inline int seven_bass_slot_kind(int kind) {
+  return kind == 1 || kind == 2 || kind == SEVEN_SLOT_HIT || kind == SEVEN_SLOT_MISS || (kind >= 15 && kind <= 17);
+}
+// Whose colour is read, 0 to 3 (-1: nobody's): `player` as the game asks, or `theirs`, the third or fourth player it is
+// asked for in the place of one of the game's two (RS Re-ARMed's rs_players_colour_for on the Mac; -1 for none, and
+// with an RS Re-ARMed without it). Learn & Play's getters are given 2 and 3 themselves.
+static inline int seven_colour_player(int theirs, int player) {
+  if (theirs == 2 || theirs == 3) return theirs;
+  return player >= 0 && player < 4 ? player : -1;
+}
 
 // Column 4 shows column 6 in every kind (the V only in uv_kinds), and with `high_c` column 5 shows the stock column 4.
 // `owner` is the manager. Applying twice does nothing.
 void seven_swap_apply(seven_swap *s, const seven_swap_tables *t, const void *owner, const int *uv_kinds, int n_uv,
                       int high_c);
+// The same in one kind, its pointers alone: for a kind the game reads in place, after a point that says for whom
+// (Learn & Play's 12 and 13). Restored as the other is.
+void seven_swap_apply_kind(seven_swap *s, const seven_swap_tables *t, const void *owner, int kind, int high_c);
 // Puts back what the swap wrote, entry by entry, where the entry still holds it; a different owner's tables are left
 // as they are (the swap is forgotten). Does nothing when there is no swap.
 void seven_swap_restore(seven_swap *s, const seven_swap_tables *t, const void *owner);

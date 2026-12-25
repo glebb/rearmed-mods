@@ -213,8 +213,65 @@ static void test_bass_slot(void) {
   CHECK(seven_bass_slot(5, 1, 0, 0) == 5);  // the setting off: a guitar's high e
   CHECK(seven_bass_slot(5, 1, 1, 1) == 5);  // the song-wide swap already shows the stock column 4 in column 5
   CHECK(seven_bass_slot(5, 1, 1, 0) == 5);
-  // the kinds of rs7string's three getters: the string lines (1, 2) and the notes (15, 16, 17)
-  for (int k = 0; k < 28; k++) CHECK(seven_bass_slot_kind(k) == (k == 1 || k == 2 || k == 15 || k == 16 || k == 17));
+  // the kinds that go by the player: the string lines (1, 2), a hit note's and a missed one's (12, 13) and the notes
+  // (15, 16, 17). The glow (3) goes by the guitar: the game asks for it as Player 1
+  for (int k = 0; k < 28; k++)
+    CHECK(seven_bass_slot_kind(k) == (k == 1 || k == 2 || k == 12 || k == 13 || k == 15 || k == 16 || k == 17));
+  CHECK(!seven_bass_slot_kind(SEVEN_SLOT_GLOW) && !seven_bass_slot_kind(-1) && !seven_bass_slot_kind(28));
+}
+
+// Whose bass counts, with three or four players
+static void test_players(void) {
+  for (int p = 0; p < 4; p++) {
+    CHECK(seven_colour_player(-1, p) == p);  // two players, an older RS Re-ARMed, and Learn & Play's getters (2 and 3)
+    CHECK(seven_colour_player(2, p) == 2 && seven_colour_player(3, p) == 3);  // asked as one of the game's two (the Mac)
+  }
+  CHECK(seven_colour_player(0, 1) == 1 && seven_colour_player(4, 1) == 1);  // no such answer: the game's player
+  CHECK(seven_colour_player(-1, 4) == -1 && seven_colour_player(-1, -1) == -1);
+  // players 2 and 4 on five-string basses, 1 on a guitar and 3 on a four-string bass: strings asked for as the Mac asks
+  static const int bass[4] = {0, 5, 0, 5};
+  static const struct {
+    int theirs, player, low_b;
+  } asked[] = {{-1, 0, 4}, {-1, 1, 6}, {2, 1, 4}, {2, 0, 4}, {3, 1, 6}, {3, 0, 6}};
+  for (size_t i = 0; i < sizeof asked / sizeof *asked; i++) {
+    const int shift = bass[seven_colour_player(asked[i].theirs, asked[i].player)] != 0;
+    CHECK(seven_bass_slot(4, shift, 0, 1) == asked[i].low_b);
+    CHECK(seven_bass_slot(5, shift, 0, 1) == (shift ? 4 : 5));
+    for (int s = 0; s < 4; s++) CHECK(seven_bass_slot(s, shift, 0, 1) == s);
+  }
+}
+
+// The swap of one kind (Learn & Play's 12 and 13, read in place): that kind's pointers in both modes, nothing else, and
+// back again as the next player asks; a build of the tables in between is kept
+static void test_kind_swap(int ptr_size) {
+  static uint8_t pb[2 * KINDS * COLS * 8], ub[2 * KINDS * COLS * 4], orig_p[sizeof pb], orig_u[sizeof ub];
+  seven_swap_tables t;
+  static seven_swap s;
+  int mgr = 0;
+  memset(&s, 0, sizeof s);
+  fill(&t, pb, ub, ptr_size);
+  memcpy(orig_p, pb, sizeof pb), memcpy(orig_u, ub, sizeof ub);
+  for (int turn = 0; turn < 2; turn++) {
+    seven_swap_apply_kind(&s, &t, &mgr, SEVEN_SLOT_MISS, 1);
+    seven_swap_apply_kind(&s, &t, &mgr, SEVEN_SLOT_MISS, 1);  // again: nothing more
+    int right = 1;
+    for (int m = 0; m < 2; m++)
+      for (int k = 0; k < KINDS; k++)
+        for (int c = 0; c < COLS; c++) {
+          const int from = k != SEVEN_SLOT_MISS ? c : c == 4 ? 6 : c == 5 ? 4 : c;
+          right &= ptr_of(&t, m, k, c) == 0x100000u + 0x1000u * (uint64_t)m + 0x100u * (uint64_t)k + (uint64_t)from;
+        }
+    CHECK(right && !memcmp(orig_u, ub, sizeof ub));
+    seven_swap_restore(&s, &t, &mgr);
+    CHECK(!memcmp(orig_p, pb, sizeof pb) && !s.swapped);
+  }
+  seven_swap_apply_kind(&s, &t, &mgr, SEVEN_SLOT_HIT, 0);  // bass_high_c_b off: the high C stays
+  CHECK(ptr_of(&t, 0, 12, 4) == ptr_of(&t, 0, 12, 6) && ptr_of(&t, 0, 12, 5) == 0x100000u + 0xc00u + 5);
+  put_ptr_at(&t, 0, 12, 4, 0x123000u);
+  seven_swap_restore(&s, &t, &mgr);
+  CHECK(ptr_of(&t, 0, 12, 4) == 0x123000u && ptr_of(&t, 1, 12, 4) == 0x100000u + 0x1000u + 0xc00u + 4);
+  seven_swap_apply_kind(&s, &t, &mgr, 28, 1);
+  CHECK(!s.swapped);
 }
 
 int main(void) {
@@ -223,5 +280,8 @@ int main(void) {
   test_ramp();
   test_swap(4);
   test_swap(8);
+  test_players();
+  test_kind_swap(4);
+  test_kind_swap(8);
   return check_done("test_seven_colours");
 }

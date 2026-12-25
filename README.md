@@ -614,11 +614,11 @@ What each mod does, its settings, and how it differs from RSMods on Windows.
     its own tuning names, tuner, scoring and headstock. A four-string bass is the game's own. In local co-op the
     guitar and the bass each have their own arrangement's strings: a guitar with 7 and a bass with 5 play together,
     each with their own notes, tuner and scoring. The bass's low B has the grey of the seventh string and a six-string
-    bass's high C the green of a guitar's B string (`bass_high_c_b`), in its tuner before the song too; with a guitar
-    in the song (co-op) the bass's notes and strings get them per player, and the guitar keeps its own B string's
-    color. In Emulated Bass (a bass arrangement played on a guitar) the colors are the bass's too, while the extra
-    strings are scored only on a bass. The low B and the high C bend like the E and the G next to them, and the finger
-    markers' barres go by the bass's strings' order (the low B lowest) at its own string gap.
+    bass's high C the green of a guitar's B string (`bass_high_c_b`), in its tuner before the song too; in co-op
+    with a guitar, the bass's strings and notes keep these colors, also after a hit or miss, and the guitar keeps its
+    own B string's color. In Emulated Bass (a bass arrangement played on a guitar) the colors are the bass's
+    too, while the extra strings are scored only on a bass. The low B and the high C bend like the E and the G next
+    to them, and the finger markers' barres go by the bass's strings' order (the low B lowest) at its own string gap.
   * Native charts: RS Extended Range's native N-string format (`*_rsxr_p.psarc`, a plain PSARC with the magic `PSXR`;
     manifests with `"ExtendedRange"` and a positional `Tuning`; charts whose body starts `SNXR`) is read: while the
     game loads a package, its manifests and its charts are translated to the form the unit reads. Plain Packages comes
@@ -689,10 +689,10 @@ What each mod does, its settings, and how it differs from RSMods on Windows.
   * Not checked in the game yet: a six-string bass (no chart was at hand), local co-op with two inputs, and the
     spacing keys' look. Each part that needs a mid point or edit an older RS Re-ARMed lacks stays off alone, and the
     log names the point.
-  * Known limits, as upstream's: in co-op with a guitar and a bass, the bass's low B's glow, fret wires, scale markers
-    and chord diagram dots use the guitar's B color, and the high C's its high e color (only notes and strings are per
-    player; on the Mac the chord diagram follows the first player's instrument); a rare wrong tail color on a six-string bass
-    in Riff Repeater; co-op setups made back to back within five seconds. Not upstream's: with a guitar `spacing_*`, a
+  * Known limits, as upstream's: in co-op with a guitar and a bass, some parts of the bass use the guitar's colors, the
+    low B its B string's and the high C its high e's: the fret wires, scale markers and chord diagram dots, and in Learn
+    & Play the glow of a lit string. On the Mac the chord diagram follows the first player's instrument. A rare wrong
+    tail color on a six-string bass in Riff Repeater; co-op setups made back to back within five seconds. Not upstream's: with a guitar `spacing_*`, a
     barre marker of up to six strings keeps the stock length. Parts the Mac can't have are named in the log (`unsupported` in
     RS Re-ARMed's `mids.map`).
   * Songs with more than five arrangements: not this unit's, but RS Re-ARMed's own fix (`RS_MODS_ARRANGEMENTS`): the
@@ -720,10 +720,13 @@ Play. The mods are made for two; this is what they do with more:
 
 - **Remove Skyline** takes the skyline off in a Multiplayer song too (with `ToggleSkylineWhen = song`), with any
   number of players.
-- **Seven-String Guitar** builds each player's guitar or bass with their own chart's count. For players 1 and 2 only:
-  Tone_E to Tone_Z, the low B's bend hold, the tuner's peg colours, and an extended bass's low B and high C in their
-  own colours. Strings 7 and 8 may have no colour for a third or fourth player whose colour-blind setting is neither
-  Player 1's nor Player 2's.
+- **Seven-String Guitar** builds each player's guitar or bass with their own chart's count. A five- or six-string
+  bass's low B and high C have their own colors for every player: the string, its notes, and a hit or miss on it. In
+  Learn & Play the glow of those two strings still uses the guitar's colors when somebody in the song plays a guitar.
+  In Learn & Play with three or four players, the hit and miss colors need an RS Re-ARMed newer than 1.24.0.
+  For players 1 and 2 only: Tone_E to Tone_Z, the low B's bend hold, the tuner's peg colors. If a third or fourth
+  player's colorblind setting is neither Player 1's nor Player 2's, their strings 7 and 8 may have no color, and their
+  bass's low B and high C the guitar's.
 - **Custom Tunings** and **Default Tones** keep the players' menu pages and tones: their archive is made from RS
   Re-ARMed's copy for four players.
 - **Tone Host** and **Extended Range** go by Player 1's tone alone, not the other players'.
