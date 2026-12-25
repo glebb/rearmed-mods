@@ -36,13 +36,22 @@
 // the setting every half second, and is made again after each build of the manager. Per player, for co-op with a
 // guitar (rs7string's CBUV / CBRGB / CBSTR): the game's colour getters are given string 6 for the low B and string 4
 // for the high C of a player whose instrument is built as an extended bass (seven_bass_slot), so the guitar's B string
-// keeps its colour.
+// keeps its colour. A third and a fourth player (RS Re-ARMed's Players) have a count of their own. What rs7string's
+// three getters leave out:
+//   - what is shown of a note hit or missed (kinds 12 and 13; the MISS text is 13). The Mac's getter has them. Learn &
+//     Play reads each in place, in one function of its own, just after a point that has the player (RS Re-ARMed's
+//     colours_player18 and 1): the kind's columns 4 and 5 are made that player's there (seven_swap_apply_kind).
+//   - the glow of a lit string (kind 3). The game draws every guitar's with Player 1's colours. The Mac's getter is
+//     called with the string renderer at hand, whose GuitarStrings say what it is (glow_bass). Learn & Play reads it in
+//     place with no point there: in co-op with a guitar, a low B's glow stays the guitar's B string's.
 //
 // What rs7string has and this part hasn't: the check that the game built no manager before the edits (they are on
 // before the game runs here), the D3D ramp copies and their self-check (the render API replaces the texture whole, and
 // the game's ramp is read from its archive), the glow fix for RSMods' custom colours (GLW: mod_colors.c derives a glow
 // without RSMods' bug).
 #include <dlfcn.h>
+#include <mach/mach.h>
+#include <mach/mach_vm.h>
 #include <pthread.h>
 #include <stdatomic.h>
 #include <stdio.h>
@@ -92,7 +101,8 @@ static int g_build_thread_known;
 static atomic_int g_dirty;      // a colour change not yet in the manager
 // Per player (seven_bass_slot): its instrument's count when built as an extended bass, else 0; the song-wide swap is in
 // the manager; bass_high_c_b as the manager shows it. Read by the getters' hooks on any thread.
-static atomic_int g_shift[2], g_song_swap, g_slot_high_c = 1;
+static atomic_int g_shift[SEVEN_PLAYERS], g_song_swap, g_slot_high_c = 1;
+static seven_swap g_kind_swap[2];  // Learn & Play's kinds 12 and 13, as the player last asked for has them
 static unsigned g_serial;       // string 6's ramp lines changed
 
 // ------------------------------------------------------------------------------------------------
@@ -286,6 +296,7 @@ static void publish(uint8_t *mgr) {
     // the getters remap as if no swap from here (column 5 is the stock high e again), until the end sets it anew
     atomic_store(&g_song_swap, 0);
     seven_swap_tables t = {mgr + RC_OFF(seven_color_table), mgr + RC_OFF(seven_color_uv), (int)rc_guest_ptr_size};
+    for (int i = 0; i < 2; i++) seven_swap_restore(&g_kind_swap[i], &t, mgr);
     seven_swap_restore(&g_swap, &t, mgr);
   }
   if (!g_own && !(g_own = rc_guest_alloc((size_t)MODES * KINDS * EXTRA * 3 * sizeof(float)))) {
@@ -357,6 +368,7 @@ static void cminit(rc_mid_frame *f, void *user) {
   if (!seven_on) return;
   uint8_t *mgr = (uint8_t *)(uintptr_t)SEVEN_GET(f, "manager");
   g_built = NULL;
+  memset(g_kind_swap, 0, sizeof g_kind_swap);
   memset(&g_swap, 0, sizeof g_swap);  // a new manager (maybe at the old one's address): its column 4 is the game's
   publish(mgr);
 }
@@ -508,27 +520,88 @@ unsigned seven_colours_ramp_serial(void) { return g_serial; }
 // seven_cbuv / seven_cbrgb / seven_cbstr (Learn & Play's three getters) and seven_cbget / seven_cbgetv (the Mac's two,
 // which take the kind): the string a player's colour is read for (seven_bass_slot)
 static int (*g_colour_for)(void);  // RS Re-ARMed's rs_players_colour_for (NULL: an older one)
-static void remap(rc_mid_frame *f) {
-  const unsigned player = (unsigned)SEVEN_GET(f, "player");
-  // a third or fourth player's string, asked as Player 1's or 2's (RS Re-ARMed's Players): the stock columns, not that
-  // player's extended bass's
-  if (g_colour_for && g_colour_for() >= 0) return;
-  if (player > 1 || !atomic_load_explicit(&g_shift[player], memory_order_relaxed)) return;
+static int player_shift(int player) {
+  return player >= 0 && atomic_load_explicit(&g_shift[player], memory_order_relaxed);
+}
+static void remap(rc_mid_frame *f, int shift) {
   const int string = (int)SEVEN_GET(f, "string");
-  const int to = seven_bass_slot(string, 1, atomic_load_explicit(&g_song_swap, memory_order_relaxed),
+  const int to = seven_bass_slot(string, shift, atomic_load_explicit(&g_song_swap, memory_order_relaxed),
                                  atomic_load_explicit(&g_slot_high_c, memory_order_relaxed));
   if (to != string) SEVEN_SET(f, "string", to);
 }
-static void cb(rc_mid_frame *f, void *user) {
-  if (seven_on) remap(f);
+static int asker(rc_mid_frame *f) {
+  return seven_colour_player(g_colour_for ? g_colour_for() : -1, (int32_t)SEVEN_GET(f, "player"));
 }
+static void cb(rc_mid_frame *f, void *user) {
+  if (seven_on) remap(f, player_shift(asker(f)));
+}
+
+// The glow (the Mac): whether the guitar it is drawn for is an extended bass. Its one caller, the string renderer's
+// glow (0x1008b3090), has the renderer in r15 across the call. A pointer from there is read as memory that may not be
+// any, and counts only when it leads to GuitarStrings the strings part knows.
+static int glow_bass(const rc_mid_frame *f) {
+  if (rc_guest_ptr_size != 8) return 0;
+  const uint64_t renderer = f->c->r[15];
+  uint64_t strings = 0;
+  mach_vm_size_t got = 0;
+  if (!renderer || (renderer & 7) ||
+      mach_vm_read_overwrite(mach_task_self(), (mach_vm_address_t)(uintptr_t)RC_HOST(renderer) +
+                             (mach_vm_address_t)RC_OFF(string_renderer_strings), sizeof strings,
+                             (mach_vm_address_t)(uintptr_t)&strings, &got) || got != sizeof strings)
+    return 0;
+  return strings ? seven_strings_bass_of(RC_HOST(strings)) : 0;
+}
+
 static void cb_kind(rc_mid_frame *f, void *user) {
-  if (seven_on && seven_bass_slot_kind((int)SEVEN_GET(f, "kind"))) remap(f);
+  if (!seven_on) return;
+  const int kind = (int)SEVEN_GET(f, "kind");
+  if (kind == SEVEN_SLOT_GLOW) {
+    const int string = (int)SEVEN_GET(f, "string");
+    if (string == SEVEN_SWAP_LOW_B || string == SEVEN_SWAP_HIGH_C) remap(f, glow_bass(f) != 0);
+  } else if (seven_bass_slot_kind(kind)) {
+    remap(f, player_shift(asker(f)));
+  }
+}
+
+// Learn & Play's kinds 12 and 13: the point has the player before the colour is read from the table, so its columns 4
+// and 5 are made that player's now. RS Re-ARMed's own hook there gives one of the game's two in the place of a third
+// or fourth player: this one runs before it. An RS Re-ARMed that has no order for a point's hooks (1.24.0) runs it
+// after, and then nobody can be told apart once there are more than two: the stock columns.
+static int g_first;  // this unit's hooks run before RS Re-ARMed's
+static void in_place(int kind, int player) {
+  uint8_t *mgr = seven_colours_manager();
+  if (!mgr || mgr != g_built || atomic_load(&g_song_swap)) return;  // (the song-wide swap has every kind)
+  seven_swap *s = &g_kind_swap[kind == SEVEN_SLOT_MISS];
+  seven_swap_tables t = {mgr + RC_OFF(seven_color_table), mgr + RC_OFF(seven_color_uv), (int)rc_guest_ptr_size};
+  if (player_shift(player) && (g_first || !seven_strings_later_seen()))
+    seven_swap_apply_kind(s, &t, mgr, kind, atomic_load(&g_slot_high_c));
+  else
+    seven_swap_restore(s, &t, mgr);
+}
+static void hit_in_place(rc_mid_frame *f, void *user) {
+  if (seven_on) in_place(SEVEN_SLOT_HIT, seven_colour_player(-1, (int32_t)SEVEN_GET(f, "player")));
+}
+static void miss_in_place(rc_mid_frame *f, void *user) {
+  if (seven_on) in_place(SEVEN_SLOT_MISS, seven_colour_player(-1, (int32_t)SEVEN_GET(f, "player")));
+}
+static void in_place_init(void) {
+  if (strcmp(rc_target(), "win-x86")) return;
+  int (*add)(const char *, rc_mid_fn, void *, int) =
+      (int (*)(const char *, rc_mid_fn, void *, int))dlsym(RTLD_DEFAULT, "rc_mid_add_order");
+  g_first = add != NULL;
+  static const struct {
+    const char *name;
+    rc_mid_fn fn;
+  } points[] = {{"colours_player18", hit_in_place}, {"colours_player1", miss_in_place}};
+  for (size_t i = 0; i < sizeof points / sizeof *points; i++)
+    if ((add ? add(points[i].name, points[i].fn, NULL, -1) : rc_mid_add_name(points[i].name, points[i].fn, NULL)) < 0)
+      rsm_log("seven-string: this RS Re-ARMed has no %s: in co-op a bass's low B is %s in the B string's colour",
+              points[i].name, i ? "missed" : "hit");
 }
 
 // Each frame: which player's instrument is built as an extended bass (the guitar manager's, so Emulated Bass too)
 static void follow_players(void) {
-  for (unsigned p = 0; p < 2; p++) {
+  for (unsigned p = 0; p < SEVEN_PLAYERS; p++) {
     const int n = seven_strings_player_bass(p);
     if (atomic_exchange(&g_shift[p], n) == n) continue;
     static int logs = 20;
@@ -577,6 +650,7 @@ int seven_colours_init(void) {
                                                   {"seven_cbgetv", cb_kind, 0}};
   seven_mids_optional("the extended bass's colours per player (co-op)", per_player,
                       (int)(sizeof per_player / sizeof *per_player));
+  in_place_init();
   update_colours();
   update_colours7();
   if (rc_hook_add_name("game_frame", NULL, frame, NULL))

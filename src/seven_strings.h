@@ -133,9 +133,15 @@ int seven_strings_extra_why(void *guitar);
 int seven_strings_info_is_bass(const void *info);
 // The same for a guitar (Rnd_Guitar, a host pointer): 0 for none
 int seven_strings_guitar_is_bass(const void *guitar);
-// The count of player 0's or 1's instrument when the guitar manager has it built as an extended bass (5 or 6 strings,
-// Emulated Bass too), else 0 (a guitar, a four-string bass, none)
+// The count of a player's instrument when it is built as an extended bass (5 or 6 strings, Emulated Bass too), else 0 (a
+// guitar, a four-string bass, none): player 0's or 1's by the guitar manager; a third or fourth player's (2, 3: RS
+// Re-ARMed's Players), whom the game's manager hasn't, by the profile their instrument was last built from
 int seven_strings_player_bass(unsigned player);
+// The same of the guitar with these GuitarStrings (a host pointer; any value may be given: 0 unless they are ones
+// seven_gsc1 saw made). It doesn't read `strings` before it knows them.
+int seven_strings_bass_of(const void *strings);
+// 1 once an instrument was made for a third or fourth player in this run
+int seven_strings_later_seen(void);
 // The attach point of string 6 or 7 (vec3 to out, the caller's in the game's memory), from strings 0 and 1 by the
 // game's own query; 1 when written (rs7string's AttachExt)
 int seven_strings_attach_ext(void *info, unsigned string, float *out);

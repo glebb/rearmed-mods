@@ -182,3 +182,13 @@ found two more, both fixed: on the Mac, a third or fourth player's strings took 
 (RS Re-ARMed's `rs_players_colour_for`, which `src/seven_colours.c` asks), and the skyline came back in the
 Multiplayer pause menu's tuner, `LearnASong_PauseTunerMP` (two players too). Seen and left: a played string's glow
 on an extended bass's low B is the stock green, as before. Not yet: a lasting `players4` case in `tests/game`.
+
+## Since then
+
+An extended bass's low B and high C have their own colours for players 3 and 4 too, and for every player also where
+the note is hit or missed and, on the Mac, in the lit string's glow (`src/seven_colours.c`). Left: that glow in Learn
+& Play, which reads it in place, with Player 1's colours for every guitar (`0x10c5076`, the string renderer in `ebx`,
+the string in `edx`). It needs a mid point there from RS Re-ARMed.
+Learn & Play's hit and MISS colours with three or four players need an RS Re-ARMed that has `rc_mid_add_order`; with
+1.24.0 they are the stock ones once a third or fourth player's instrument has been made. Four players played it on both
+editions, 2026-12-25 (Learn & Play with an RS Re-ARMed that has the order).

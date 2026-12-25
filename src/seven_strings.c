@@ -59,6 +59,7 @@
 // behaviour), the rebuild-timing watcher, SEH.
 #include <dlfcn.h>
 #include <stdarg.h>
+#include <stdatomic.h>
 #include <stdio.h>
 
 #include "seven.h"
@@ -179,10 +180,37 @@ static int profile_wide(unsigned player) {
   return (type == 1 && seven_is_ext_guitar(n)) || (type == 2 && seven_is_ext_bass(n));
 }
 
-int seven_strings_player_bass(unsigned player) {
-  const uint8_t *info = ptr_at(player_guitar(player), RC_OFF(guitar_info));
+// A third or fourth player's extended bass, 0 for another instrument: their last loaded profile's (on_gkp), which their
+// instrument is built from, or is equal to if it is kept
+static atomic_int g_later_bass[SEVEN_PLAYERS], g_later_seen;
+
+static int info_bass(const uint8_t *info) {
   const int n = seven_strings_info_count(info);
   return seven_strings_info_is_bass(info) && seven_is_ext_bass(n) ? n : 0;
+}
+
+int seven_strings_player_bass(unsigned player) {
+  if (seven_player_later(player)) return atomic_load(&g_later_bass[player]);
+  return info_bass(ptr_at(player_guitar(player), RC_OFF(guitar_info)));
+}
+
+int seven_strings_later_seen(void) { return atomic_load(&g_later_seen); }
+
+// The GuitarStrings made last (on_gsc1), each address once: more than the guitars there are at once
+static _Atomic(const void *) g_strings_made[64];
+static void strings_made(const void *strings) {
+  static atomic_uint next;
+  const unsigned n = sizeof g_strings_made / sizeof *g_strings_made;
+  for (unsigned i = 0; i < n; i++)
+    if (atomic_load(&g_strings_made[i]) == strings) return;
+  atomic_store(&g_strings_made[atomic_fetch_add(&next, 1) % n], strings);
+}
+
+int seven_strings_bass_of(const void *strings) {
+  if (!strings) return 0;
+  for (size_t i = 0; i < sizeof g_strings_made / sizeof *g_strings_made; i++)
+    if (atomic_load(&g_strings_made[i]) == strings) return info_bass(ptr_at(strings, RC_OFF(seven_gs_info)));
+  return 0;
 }
 
 // The game's own rebuild of a player's instrument from its profile (Rnd_Guitar_EnsureForPlayer, then the scene attach of
@@ -264,6 +292,10 @@ static void on_gkp(rc_mid_frame *f, void *user) {
   if (!profile) return;
   const int type = RC_LD(int32_t, FIELD(profile, guitar_profile_type)), n = U8(profile, guitar_profile_strings);
   if ((type == 1 && n == 8) || (type == 2 && seven_is_ext_bass(n))) RC_ST(uint16_t, FIELD(profile, seven_profile_pegs), n);
+  if (seven_player_later((unsigned)g_load_player)) {
+    atomic_store(&g_later_bass[g_load_player], type == 2 && seven_is_ext_bass(n) ? n : 0);
+    atomic_store(&g_later_seen, 1);
+  }
 }
 
 // GKE: GuitarProfile_Equals: profiles whose string counts differ are not equal (the guitar is rebuilt)
@@ -454,7 +486,10 @@ static void on_gsc1(rc_mid_frame *f, void *user) {
   memset(FIELD(gs, seven_gs_glow), 0, SEVEN_CAPACITY * sizeof(float));
   memset(FIELD(gs, seven_gs_tail), 0, 4);
   ptr_put(FIELD(gs, seven_gs_guitar), guitar);
-  if (guitar) memcpy(FIELD(gs, seven_gs_info), FIELD(guitar, guitar_info), ps);
+  if (guitar) {
+    memcpy(FIELD(gs, seven_gs_info), FIELD(guitar, guitar_info), ps);
+    strings_made(gs);
+  }
   static int told;
   if (!told++) slog("guitar %p: strings %p with eight strings and ghosts", (void *)guitar, (void *)gs);
 }
