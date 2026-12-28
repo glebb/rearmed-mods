@@ -300,11 +300,26 @@ char *rsm_tunings_edit(const char *json, const rsm_tuning *t, int n) {
   return done(&out);
 }
 
-#define LOCALIZATION_FIRST 37500
+// The first id of the tunings' names. The game's texts end at 37382, RSMods' app adds its own from 37500 on, as another
+// mod may, and RS Re-ARMed's menu entries are at 38901 and up. The tunings are named before the localization is seen
+// (mod_cache.c), so an id another text has can't be passed over there: these start where no one else's are.
+#define LOCALIZATION_FIRST 39700
 #define LOCALIZATION_LANGUAGES 7
 #define IDS_MAX (1 << 20)
 
-char *rsm_localization_add(const char *csv, size_t len, rsm_tuning *t, int n, size_t *out_len) {
+void rsm_tunings_ids(const char *json, rsm_tuning *t, int n) {
+  long next = LOCALIZATION_FIRST;
+  for (const char *p = json; (p = strstr(p, "$["));) {
+    p += 2;
+    long id = 0;
+    while (*p >= '0' && *p <= '9' && id < IDS_MAX) id = id * 10 + (*p++ - '0');
+    if (*p == ']' && id >= next && id < IDS_MAX - n) next = id + 1;
+  }
+  for (int i = 0; i < n; i++) t[i].id = (int)next++;
+}
+
+char *rsm_localization_add(const char *csv, size_t len, rsm_tuning *t, int n, size_t *out_len, int *taken) {
+  *taken = 0;
   uint8_t *used = calloc(IDS_MAX / 8, 1);
   if (!used) return NULL;
   for (size_t i = 0; i < len;) {  // the ids the file has: each line's leading number
@@ -320,9 +335,14 @@ char *rsm_localization_add(const char *csv, size_t len, rsm_tuning *t, int n, si
   if (len && csv[len - 1] != '\n') puts_(&out, "\r\n");
   int next = LOCALIZATION_FIRST;
   for (int i = 0; i < n; i++) {
-    while (next < IDS_MAX && used[next / 8] & (1 << (next % 8))) next++;
-    if (next >= IDS_MAX) break;
-    t[i].id = next++;
+    if (t[i].id <= 0) {
+      while (next < IDS_MAX && used[next / 8] & (1 << (next % 8))) next++;
+      if (next >= IDS_MAX) break;
+      t[i].id = next++;
+    } else if (t[i].id >= IDS_MAX || used[t[i].id / 8] & (1 << (t[i].id % 8))) {
+      ++*taken;
+      continue;
+    }
     // a comma is {C} in the file, as in the game's own lines
     text name = {0};
     for (const char *p = t[i].name; *p; p++) {

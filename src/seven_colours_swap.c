@@ -37,11 +37,11 @@ static int is_uv_kind(const int *kinds, int n, int kind) {
   return 0;
 }
 
-void seven_swap_apply(seven_swap *s, const seven_swap_tables *t, const void *owner, const int *uv_kinds, int n_uv,
-                      int high_c) {
+static void apply(seven_swap *s, const seven_swap_tables *t, const void *owner, const int *uv_kinds, int n_uv,
+                  int high_c, int first, int last) {
   if (s->swapped && s->owner == owner) return;
   for (int m = 0; m < SEVEN_SWAP_MODES; m++)
-    for (int k = 0; k < SEVEN_SWAP_KINDS; k++) {
+    for (int k = first; k <= last; k++) {
       uint8_t *p[2] = {pointer_at(t, m, k, SEVEN_SWAP_LOW_B), pointer_at(t, m, k, SEVEN_SWAP_HIGH_C)};
       uint8_t *v[2] = {v_at(t, m, k, SEVEN_SWAP_LOW_B), v_at(t, m, k, SEVEN_SWAP_HIGH_C)};
       for (int c = 0; c < 2; c++) {
@@ -62,6 +62,17 @@ void seven_swap_apply(seven_swap *s, const seven_swap_tables *t, const void *own
     }
   s->swapped = 1;
   s->owner = owner;
+  s->first = first;
+  s->last = last;
+}
+
+void seven_swap_apply(seven_swap *s, const seven_swap_tables *t, const void *owner, const int *uv_kinds, int n_uv,
+                      int high_c) {
+  apply(s, t, owner, uv_kinds, n_uv, high_c, 0, SEVEN_SWAP_KINDS - 1);
+}
+
+void seven_swap_apply_kind(seven_swap *s, const seven_swap_tables *t, const void *owner, int kind, int high_c) {
+  if (kind >= 0 && kind < SEVEN_SWAP_KINDS) apply(s, t, owner, NULL, 0, high_c, kind, kind);
 }
 
 void seven_swap_restore(seven_swap *s, const seven_swap_tables *t, const void *owner) {
@@ -69,7 +80,7 @@ void seven_swap_restore(seven_swap *s, const seven_swap_tables *t, const void *o
   if (s->owner == owner)
     for (int c = 0; c < 2; c++)
       for (int m = 0; m < SEVEN_SWAP_MODES; m++)
-        for (int k = 0; k < SEVEN_SWAP_KINDS; k++) {
+        for (int k = s->first; k <= s->last; k++) {
           const int column = c ? SEVEN_SWAP_HIGH_C : SEVEN_SWAP_LOW_B;
           uint8_t *p = pointer_at(t, m, k, column), *v = v_at(t, m, k, column);
           uint32_t uv;

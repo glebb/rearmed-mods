@@ -198,12 +198,12 @@ MODS = [('Toggle Loft',
  ('Custom Tunings',
   'CustomTunings',
   "The game names your tunings where it showed CUSTOM TUNING. From the game's next start.",
-  None,
+  'Needs the RS Re-ARMed after 1.24.0',
   'Toggle Switches'),
  ('Change Default Tones',
   'DefaultTones',
   "Tones saved in your profiles become the game's default tones. From the game's next start.",
-  None,
+  'Needs the RS Re-ARMed after 1.24.0',
   'Toggle Switches'),
  ('Backup Profile',
   'BackupProfile',
@@ -247,7 +247,8 @@ MODS = [('Toggle Loft',
   'SevenString',
   "7- and 8-string guitar and 5- and 6-string bass charts (DotCharter's, RS Extended Range's native packages), after "
   "RS Extended Range (rs7string). From the game's next start.",
-  'Needs RS Re-ARMed 1.12.0 in Learn & Play, 1.13.0 on the Mac',
+  'Needs RS Re-ARMed 1.12.0 in Learn & Play, 1.13.0 on the Mac; the chord diagrams need the one after '
+  '1.24.0',
   'Toggle Switches'),
  ('Plain Packages',
   'PlainPackages',
@@ -665,6 +666,10 @@ NOT_ON_LINUX = {
 }
 # A note of the Mac app's that says which RS Re-ARMed an edition needs: Linux's build has it all
 MAC_NOTES = ("Needs RS Re-ARMed 1.12.0 in Learn & Play, 1.13.0 on the Mac", "In Learn & Play it needs the RS Re-ARMed after 1.17.1")
+# Linux's words for a note whose other half is about the Mac's versions
+LINUX_NOTES = {
+    "SevenString": "The chord diagrams need the RS Re-ARMed after 1.24.0",
+}
 # Words that name a Mac, in Linux's
 LINUX_HELP = {
     "DiscordRichPresence": "Discord shows that you play RS Re-ARMed, and the song, its artist and the game mode while you "
@@ -685,7 +690,7 @@ def linux_note(m):
     """What a mod's row says in orange under its help on Linux, or None."""
     if m[1] in NOT_ON_LINUX:
         return NOT_ON_LINUX[m[1]]
-    return None if m[3] in MAC_NOTES else m[3]
+    return LINUX_NOTES.get(m[1], None if m[3] in MAC_NOTES else m[3])
 
 
 def linux_footnote(category):
