@@ -41,6 +41,9 @@ typedef struct {
 
 typedef void (*pad_send_fn)(int button, int down);
 
+// Where the player is on the game's screen of this name (rsm_menu): PAD_ bits, without the setting's
+unsigned pad_where(const char *menu);
+
 void pad_init(pad *p);
 // The controls as they are at `now` (seconds). Every frame, with `where` as it is then
 void pad_step(pad *p, const pad_state *s, double now, unsigned where, pad_send_fn send);

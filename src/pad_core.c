@@ -69,6 +69,20 @@ static int right_dir(pad *p, float x, float y, unsigned where) {
   return to;
 }
 
+static int ends(const char *s, const char *with) {
+  const size_t n = strlen(s), k = strlen(with);
+  return n > k && !strcmp(s + n - k, with);
+}
+
+unsigned pad_where(const char *menu) {
+  if (ends(menu, "_Game")) return PAD_IN_SONG;
+  // (all but the first are Session Mode's)
+  if (ends(menu, "_Pause") || ends(menu, "_PauseGame") || ends(menu, "_PauseGameMP") || ends(menu, "_PauseMP"))
+    return PAD_PAUSED;
+  if (strstr(menu, "RiffRepeater")) return PAD_RIFF;
+  return !strcmp(menu, "MissionMenu") ? PAD_MISSIONS : 0;
+}
+
 void pad_init(pad *p) {
   memset(p, 0, sizeof *p);
   memset(p->target, -1, sizeof p->target);

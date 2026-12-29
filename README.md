@@ -625,6 +625,8 @@ What each mod does, its settings, and how it differs from RSMods on Windows.
 
   * Buttons go by their place: on a Nintendo controller the lowest of the four selects. Several controllers act as one.
   * Typing, for a profile's name or in the search, still needs a keyboard, and the game's prompts show keys.
+  * In Learn & Play the keyboard's F1 to F10 press the controller's buttons too while the mod is on. A mod's hotkey on
+    one of them then does both, so give it another key.
   * `Controller`, `ControllerSwap` (on: Circle selects and Cross goes back). Turned on, it works from the game's next
     start. Needs the RS Re-ARMed after 1.24.0. Not on Linux yet.
 

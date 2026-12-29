@@ -65,6 +65,16 @@ static void test_swap_and_pause(void) {
   SENT(NONE, PAD_IN_SONG | PAD_SWAP, "-5 ");
 }
 
+static void test_where(void) {
+  static const struct { const char *menu; unsigned where; } AT[] = {
+      {"LearnASong_Game", PAD_IN_SONG}, {"SessionMode_Game", PAD_IN_SONG}, {"Split_Game", PAD_IN_SONG},
+      {"LearnASong_Pause", PAD_PAUSED}, {"RiffRepeater_Pause", PAD_PAUSED}, {"SessionMode_PauseGame", PAD_PAUSED},
+      {"SessionMode_PauseGameMP", PAD_PAUSED}, {"SessionMode_PauseMP", PAD_PAUSED}, {"SessionMode_PauseTuner", 0},
+      {"LearnASong_RiffRepeater", PAD_RIFF}, {"RiffRepeater", PAD_RIFF}, {"MissionMenu", PAD_MISSIONS},
+      {"LearnASong_PauseTunerMP", 0}, {"MainMenu", 0}, {"", 0}};
+  for (size_t k = 0; k < sizeof AT / sizeof *AT; k++) CHECK(pad_where(AT[k].menu) == AT[k].where);
+}
+
 static void test_repeat(void) {
   fresh();
   CHECK(hold(BTN(PAD_DOWN), 0.38, 0) == 1);
@@ -159,6 +169,7 @@ static void test_drop(void) {
 int main(void) {
   test_buttons();
   test_swap_and_pause();
+  test_where();
   test_repeat();
   test_left_stick();
   test_right_stick();

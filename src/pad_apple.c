@@ -121,6 +121,8 @@ static void look(void) {
   }
 }
 
+int pad_read_can(void) { return 1; }
+
 int pad_read_start(void) {
   if (!dlopen("/System/Library/Frameworks/GameController.framework/GameController", RTLD_LAZY)) return -1;
   Class cls = objc_getClass("GCController");
@@ -159,6 +161,7 @@ int pad_read(pad_state *s) {
 }
 
 #else  // Linux: not yet
+int pad_read_can(void) { return 0; }
 int pad_read_start(void) { return -1; }
 int pad_read(pad_state *s) {
   *s = (pad_state){0};

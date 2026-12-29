@@ -15,16 +15,7 @@ static pad g_pad;
 
 static void send(int button, int down) { g_send(button, down); }
 
-static unsigned where(void) {
-  const char *m = rsm_menu();
-  const size_t n = strlen(m);
-  unsigned w = rsm_on("ControllerSwap") ? PAD_SWAP : 0;
-  if (n > 5 && !strcmp(m + n - 5, "_Game")) w |= PAD_IN_SONG;
-  if (n > 6 && !strcmp(m + n - 6, "_Pause")) w |= PAD_PAUSED;
-  if (strstr(m, "RiffRepeater") && !(w & PAD_PAUSED)) w |= PAD_RIFF;
-  if (!strcmp(m, "MissionMenu")) w |= PAD_MISSIONS;
-  return w;
-}
+static unsigned where(void) { return pad_where(rsm_menu()) | (rsm_on("ControllerSwap") ? PAD_SWAP : 0); }
 
 static void tick(void) {
   static int was;
@@ -50,6 +41,11 @@ __attribute__((constructor)) static void init(void) {
   rsm_ini_poll();
   pad_init(&g_pad);
   if (!rsm_on("Controller")) return;
+  // (first: once asked for, the buttons change the game's lists, and Learn & Play's F1 to F10 with them)
+  if (!pad_read_can()) {
+    fprintf(stderr, "[rsmods] Controller: controllers can't be read on this system yet: it stays off\n");
+    return;
+  }
   int (*start)(void) = (int (*)(void))dlsym(RTLD_DEFAULT, "rc_button_init");
   *(void **)&g_send = dlsym(RTLD_DEFAULT, "rc_button_send");
   if (!start || !g_send)

@@ -21,6 +21,7 @@ static pad_state read_it(id gamepad) {
 }
 
 int main(void) {
+  CHECK(pad_read_can());
   CHECK(!pad_read_start());
   Class cls = objc_getClass("GCController");
   id c = objc_retain(MSG(id, cls, "controllerWithExtendedGamepad")), g = c ? MSG(id, c, "extendedGamepad") : NULL;
