@@ -16,6 +16,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "rc_button.h"
 #include "rsmods.h"
 
 // The version, findable in the file without loading it (the settings app compares installed and bundled)
@@ -48,6 +49,7 @@ static const rsm_mod *const MODS[] = {
     &rsm_mod_song_stems,
     &rsm_mod_discord,
     &rsm_mod_pitch_shifter,
+    &rsm_mod_controller,
     &rsm_mod_sunlight,
     &rsm_mod_nsp_timer,
     &rsm_mod_secondary_monitor,
@@ -367,8 +369,11 @@ static int typing(const rsm_key_event *e) {
   if (!strcmp(m, "TextEntryDialog")) return 1;
   if (*g_search_menu && strcmp(m, g_search_menu)) g_search_menu[0] = 0;
   if (e->down) {
-    if (e->keycode == RC_OFF(song_search_key) || e->keycode == RC_OFF(song_search_key2)) search_may_open(m);
-    if (e->keycode == KVK_ESCAPE) g_search_menu[0] = 0;
+    // (Square opens it on a controller and Circle closes it: rc_button.h)
+    if (e->keycode == RC_OFF(song_search_key) || e->keycode == RC_OFF(song_search_key2) ||
+        e->keycode == RC_BUTTON_KEY(RC_BUTTON_WEST))
+      search_may_open(m);
+    if (e->keycode == KVK_ESCAPE || e->keycode == RC_BUTTON_KEY(RC_BUTTON_BACK)) g_search_menu[0] = 0;
   }
   return *g_search_menu != 0;
 }

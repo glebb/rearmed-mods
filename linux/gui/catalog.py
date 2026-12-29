@@ -243,6 +243,12 @@ MODS = [('Toggle Loft',
   'Discord app running on this Mac.',
   None,
   'Toggle Switches'),
+ ('Controller',
+  'Controller',
+  'Play with a PlayStation, Xbox or similar controller: menus, pausing and tone changes. From the game\'s next '
+  'start.',
+  'Needs the RS Re-ARMed after 1.24.0',
+  'Toggle Switches'),
  ('Seven-String Guitar',
   'SevenString',
   "7- and 8-string guitar and 5- and 6-string bass charts (DotCharter's, RS Extended Range's native packages), after "
@@ -308,7 +314,7 @@ CATEGORIES = [('Screen',
   None),
  ('Profiles & Menus',
   'person.crop.circle',
-  ['ForceProfileLoad', 'BackupProfile', 'GuitarSpeak', 'DiscordRichPresence'],
+  ['ForceProfileLoad', 'BackupProfile', 'Controller', 'GuitarSpeak', 'DiscordRichPresence'],
   None),
  ('Seven-String', '7.circle', ['SevenString', 'PlainPackages'], None)]
 
@@ -455,6 +461,8 @@ DEFAULTS = {'Toggle Switches': {'RRSpeedAboveOneHundred': 'off',
                      'PitchShifter': 'off',
                      'PitchShifterAuto': 'off',
                      'DiscordRichPresence': 'off',
+                     'Controller': 'off',
+                     'ControllerSwap': 'off',
                      'Sunlight': 'off',
                      'CustomStringColors': '0',
                      'SeparateNoteColors': 'off',
@@ -663,6 +671,7 @@ MAC_HELPER = "Not on Linux: its helper is a Mac program."
 NOT_ON_LINUX = {
     "ToneHost": MAC_HELPER,
     "SongStems": MAC_HELPER,
+    "Controller": "Not on Linux yet.",
 }
 # A note of the Mac app's that says which RS Re-ARMed an edition needs: Linux's build has it all
 MAC_NOTES = ("Needs RS Re-ARMed 1.12.0 in Learn & Play, 1.13.0 on the Mac", "In Learn & Play it needs the RS Re-ARMed after 1.17.1")

@@ -123,6 +123,8 @@ which the Linux build has on OpenGL (`linux/gl/render_gl.c` there), with the Mac
   and the tones play as they are. Song Stems' mod stays off on Linux, so a switch left on in an `RSMods.ini` from a Mac
   makes no folder, reads no archive and adds no line to the volume mixer; the game's log says so once.
 
+- **Controller**: only the Mac's reader is written (`src/pad_apple.c`). The mod stays off, and the game's log says so.
+
 ## Tried
 
 On a PC with Bazzite (x86-64), with the game's own files and a development build of RS Re-ARMed's Linux edition from

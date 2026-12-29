@@ -12,6 +12,7 @@ struct ModSettings: View {
         "AllowRewind", "AllowLooping", "OverrideInputVolumeEnabled", "ToneHost", "SongStems", "PitchShifter", "SecondaryMonitor",
         "BackupProfile", "GuitarSpeak", "MoreSongLists", "CustomSongListTitles", "CustomTunings", "DefaultTones",
         "CustomStringColors", "SeparateNoteColors", "CustomHighwayColors", "SevenString", "NashvilleNumbers",
+        "Controller",
     ]
 
     var body: some View {
@@ -45,6 +46,7 @@ struct ModSettings: View {
         case "CameraDirector": CameraDirectorSettings()
         case "Sunlight": SunlightSettings()
         case "NashvilleNumbers": NashvilleSettings()
+        case "Controller": ControllerSettings()
         case "ExtendedRange": ExtendedRangeSettings()
         case "ForceReEnumeration": EnumerationSettings()
         case "ForceProfileLoad": ProfileLoadSettings()
@@ -107,6 +109,19 @@ private struct CameraDirectorSettings: View {
                 }
             }
         }
+    }
+}
+
+private struct ControllerSettings: View {
+    @EnvironmentObject var store: SettingsStore
+
+    var body: some View {
+        Toggle("Swap select and back",
+               isOn: store.toggle(ModToggle(label: "", key: "ControllerSwap", help: "")))
+        Text("Cross (A) selects, Circle (B) goes back and Options (Menu) pauses and resumes. The right stick goes through a list a page at a time, or to its start or end with a full push to the side; in a song it changes the tone.")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 
