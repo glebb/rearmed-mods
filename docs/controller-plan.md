@@ -155,11 +155,11 @@ Designer, Session Mode and the Guitarcade.
 ## The steps
 
 1. **Prove the keys**: done 2026-12-29, see "The key test".
-2. **The core's part**: written 2026-12-29 on the local branch `controller-buttons` of rs-rearmed (29534f7d), not pushed. Its unit
-   tests pass, and both games were worked through it: the menus, the settings page, a song, Riff Repeater, tone slots
+2. **The core's part**: written 2026-12-29,
+   [rs-rearmed pull request 34](https://github.com/bbelgg/rs-rearmed/pull/34). Its unit tests pass, and both games were worked through it: the menus, the settings page, a song, Riff Repeater, tone slots
    1 to 3. The two added bindings (Switch Path's R1, Restore Gain's Triangle) are not seen working yet, nor is Linux.
-   The sample `tools/mods/samples/remote.c` shows the calls. Left: a pull request of its own to rs-rearmed.
-3. **The mod on the Mac**, for both games: written 2026-12-29 on the local branch `controller-support`, not pushed. Its
+   The sample `tools/mods/samples/remote.c` shows the calls.
+3. **The mod on the Mac**, for both games: written 2026-12-29 on the branch `controller-support`. Its
    tests pass, and both games were worked through it with a made-up controller (one of GameController's own, so by the
    same code a real one goes through): the menus, the song list, the settings page, and a song from its page through the
    tuner, the tones, pause, going on, and Riff Repeater. Left: a real controller, plugged in and pulled out during the
