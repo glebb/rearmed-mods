@@ -163,6 +163,13 @@ static const char DEFAULT_INI[] =
     "; the Discord app running on this Mac, with its activity sharing on.\n"
 #endif
     "DiscordRichPresence = off\n"
+    "; Play with a PlayStation, Xbox or similar controller (from the next start; needs the RS Re-ARMed after 1.24.0)\n"
+#ifdef __linux__
+    "; Not on Linux yet.\n"
+#endif
+    "Controller = off\n"
+    "; On the controller, Circle (B) selects and Cross (A) goes back\n"
+    "ControllerSwap = off\n"
     "; For a screen in the sun: the sunlight key goes through off, bright and daylight (a white highway with dark\n"
     "; notes, in songs), kept in SunlightMode (0, 1 or 2). In a song the venue goes too.\n"
     "Sunlight = off\n"
@@ -458,6 +465,8 @@ static const struct {
     {"Keybinds", "PitchShifterDownKey", "VK_OEM_COMMA"},
     {"Keybinds", "PitchShifterUpKey", "VK_OEM_PERIOD"},
     {"Toggle Switches", "DiscordRichPresence", "off"},
+    {"Toggle Switches", "Controller", "off"},
+    {"Toggle Switches", "ControllerSwap", "off"},
     {"Toggle Switches", "Sunlight", "off"},
     {"Mod Settings", "SunlightMode", "1"},
     {"Keybinds", "SunlightKey", "G"},

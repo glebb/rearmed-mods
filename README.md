@@ -606,6 +606,30 @@ What each mod does, its settings, and how it differs from RSMods on Windows.
   * `DiscordRichPresence`, `[Mod Settings] DiscordApplicationID` (empty: the mods' own Discord application, "RS
     Re-ARMed"; another application's ID shows that one's name and its art asset `logo`)
 
+* **Controller** (not in RSMods)
+  * Play with a PlayStation, Xbox or similar controller: Cross (A) selects, Circle (B) goes back, and Options (Menu)
+    pauses a song and resumes it. The other buttons do what they did on a console:
+
+    | Button | Does |
+    |---|---|
+    | D-pad, left stick | one row or step at a time |
+    | Right stick, in a list | up and down: a page at a time; a full push left or right: the start or the end |
+    | Right stick, in a song | changes the tone |
+    | Right stick, in the pause menu | left or right: the song's previous or next section |
+    | L1, R1 (LB, RB) | filter and sort the songs; in Riff Repeater, move the selection's start |
+    | L2, R2 (LT, RT) | the previous and next group of songs; in Riff Repeater, move the selection's end |
+    | Square (X) | search, skip the tuner, Riff Repeater in the pause menu |
+    | Triangle (Y) | favorite |
+    | Create (View) | Path/Input |
+    | R3 (press the right stick) | reverse the sort |
+
+  * Buttons go by their place: on a Nintendo controller the lowest of the four selects. Several controllers act as one.
+  * Typing, for a profile's name or in the search, still needs a keyboard, and the game's prompts show keys.
+  * In Learn & Play the keyboard's F1 to F10 press the controller's buttons too while the mod is on. A mod's hotkey on
+    one of them then does both, so give it another key.
+  * `Controller`, `ControllerSwap` (on: Circle selects and Cross goes back). Turned on, it works from the game's next
+    start. Needs the RS Re-ARMed after 1.24.0. Not on Linux yet.
+
 * **Seven-String Guitar** (not in RSMods)
   * For 7- and 8-string charts, such as DotCharter's or RS Extended Range's: the guitar gets a seventh string, a low B,
     and with an eighth, a low F#, and the chart plays on them. Their lanes and strings have their own colors; their
@@ -858,6 +882,8 @@ src/stems_mix.h          Song Stems' mix of a block, and which .wem a song's ban
 src/stems_index.c, .h    Song Stems' way from a song to its archive and its .wem (no game: tested as is)
 src/song_info.c, .h      a song's title and artist from its archive's manifest (no game: tested as is)
 src/song_plan.c, .h      a manifest's tone slots as Tone Host sends a tone (no game: tested as is)
+src/pad_core.c, .h       which of the game's buttons a controller presses (no game: tested as is)
+src/pad_apple.c          reads the controllers on the Mac
 src/discord_ipc.c, .h    Discord Rich Presence's activity and its connection to Discord (no game: tested as is)
 pitch/                   the shifter behind Pitch Shifter (splice_shift.c, in the library; no game: tested as is),
                          its bench, and an earlier design
