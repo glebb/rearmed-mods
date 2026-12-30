@@ -67,10 +67,13 @@ static double clock_now(void) {
   return (double)t.tv_sec + (double)t.tv_nsec * 1e-9;
 }
 #endif
-static void tell(const char *text, double seconds) {
+static void put(const char *text, double seconds) {
   pthread_mutex_lock(&g_text_lock);
   snprintf(g_message, sizeof g_message, "%s", text), g_until = clock_now() + seconds;
   pthread_mutex_unlock(&g_text_lock);
+}
+static void tell(const char *text, double seconds) {
+  put(text, seconds);
   const char *nl = strchr(text, '\n');
   SAY("coach: %.*s%s%s\n", nl ? (int)(nl - text) : (int)strlen(text), text, nl ? " " : "", nl ? nl + 1 : "");
 }
@@ -100,7 +103,7 @@ void coach_say(const char *text, double seconds) {
   snprintf(s, sizeof s, "%s", text);
   char *tab = strchr(s, '\t');
   if (tab) *tab = '\n';
-  tell(s, seconds);
+  put(s, seconds);  // (not in the log, which players send with a report: it may be what they said)
 }
 void coach_notes(void) { g_notes_old = 1; }
 int coach_busy(void) { return g.mode != OFF; }
@@ -179,8 +182,8 @@ static int load(const rc_chart *c, int mode) {  // 0, -1 with why, 1 when there 
       part *p = &g.parts[g.nparts++];
       bad = sscanf(line, "part %f %f %f %63[^\n]", &p->from, &p->to, &p->amount, p->label) != 4 || !(p->to > p->from), p->speed = 100;
     } else if (!strncmp(line, "slow ", 5)) {
-      part *p = &g.parts[g.nparts - 1];
       if ((bad = !g.nparts || mode != GROW)) break;
+      part *p = &g.parts[g.nparts - 1];
       bad = sscanf(line, "slow %f", &p->speed) != 1 || !(p->speed >= 50 && p->speed <= 100), p->slow = 1;
     } else if (!strncmp(line, "bar ", 4)) {
       if (g.nbars < BARS) bad = sscanf(line, "bar %f %d", &g.bars[g.nbars].t, &g.bars[g.nbars].number) != 2, g.nbars++;

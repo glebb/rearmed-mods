@@ -1,7 +1,7 @@
 # How to use Song Assistant
 
 Song Assistant lets you talk with Claude about the song you play in Rocksmith. Claude explains it, coaches you and changes
-it for you. Ask in your own words and language.
+it for you. Type to it in your own words and language.
 
 **It only does what you ask.** It may suggest something, and then it waits for your yes.
 
@@ -10,13 +10,20 @@ it for you. Ask in your own words and language.
 You need a Mac, Claude, and an RS Re-ARMed newer than 1.24.0. Song Assistant doesn't work on Linux yet, and it hasn't been
 tried with Learn & Play.
 
-1. Open Re-ARMed Mods and turn on Song Assistant, under Practice. Click Install Mods.
+1. Open Re-ARMed Mods and turn on Song Assistant, under Practice. If there is an Install Mods or
+   Update Mods button, click it.
 2. Connect Claude, once.
-   - **Claude Code:** run this in Terminal:
+   - **Claude Code**, if you have it installed: this makes a folder for Song Assistant and connects Claude there. Paste it into
+     Terminal:
      ```
-     claude mcp add --scope user song-assistant -- python3 "$HOME/Library/Application Support/RS Re-ARMed/assistant/server.py"
+     mkdir -p ~/"Song Assistant" && cd ~/"Song Assistant" && claude mcp add song-assistant -- python3 "$HOME/Library/Application Support/RS Re-ARMed/assistant/server.py"
      ```
-   - **The Claude app:** open Settings, Developer, Edit Config, and add this with your own user name in it:
+     To talk with it, now and later, paste this:
+     ```
+     cd ~/"Song Assistant" && claude
+     ```
+   - **The Claude app:** open Settings, Developer, Edit Config. Put this in the file, with the name of your home folder for
+     YOUR NAME. If the file already has text, ask Claude to add this to it for you:
      ```
      {"mcpServers": {"song-assistant": {"command": "python3",
        "args": ["/Users/YOUR NAME/Library/Application Support/RS Re-ARMed/assistant/server.py"]}}}
@@ -25,8 +32,8 @@ tried with Learn & Play.
 3. Start Rocksmith and play a song in Learn a Song. Claude knows a song once you have played it with Song Assistant on.
 4. Ask Claude: "What is the game doing?"
 
-The game pauses when you click on another window. Say "go on" to Claude to bring it back, or turn on Prevent Pause Mid Song in
-Re-ARMed Mods.
+The game pauses when you click on another window. Type "go on" to Claude to bring it back, or turn on Prevent Pause Mid
+Song in Re-ARMed Mods.
 
 ## What you can ask
 
@@ -76,18 +83,21 @@ Re-ARMed Mods.
 Press **A** in a song, speak, and pause. A pedal that sends a key works too: choose its key in Re-ARMed Mods.
 
 These work at once, in English:
-- "Pause." "Go on." "Stop." Stop ends a loop. With no loop, it pauses.
+- "Pause." "Go on." "Stop." Stop ends a loop or the coaching. With neither, it pauses.
 - "Slower." "Faster." "Seventy percent."
 - "Again." "Next section." "Go to the solo." "Go to bar 20." "Back ten seconds."
 - "Loop this." "Loop bars 12 to 16."
-- "Start over." This goes back to the beginning. It doesn't bring in changed notes.
+- "Start over." Back to the beginning. For changed notes, type "start it over" to Claude.
 
-For anything else, first type to Claude: "Listen to me while I play." Then ask with the A key. Short answers show in the game.
+For anything else, first type to Claude: "Listen to me while I play." Then ask with the A key, in English.
+Short answers show in the game.
 
 - The first time, macOS asks to let Song Assistant use the microphone and speech recognition. Allow both. Dictation has to
   be on in System Settings, under Keyboard.
 - Use headphones, or the microphone hears the song too.
-- Your Mac turns the speech into text by itself. The sound never leaves it.
+- Your Mac turns the speech into text by itself. The sound never leaves it and isn't saved. Claude gets the text of your
+  questions.
+- A question waits on your Mac until Claude listens. Claude never sees one that has waited over half an hour.
 
 ## Good to know
 
@@ -95,4 +105,8 @@ For anything else, first type to Claude: "Listen to me while I play." Then ask w
   everything", then start the song again.
 - Is the key wrong? Turn on Nashville Numbers in Re-ARMed Mods. In the song, press Q until the key is right.
 - Calibrate your guitar in the game, or the advice about timing is wrong.
-- Charts and what you played stay on your computer. What you ask about is sent to Claude so that it can answer.
+- While it is on, Song Assistant saves the notes of each song you play, and how you played them, on your Mac. When you ask
+  something, Claude gets the parts it needs.
+- To delete all of it, with your changes to songs and your reminders, first quit the game. In Finder choose Go, Go to Folder,
+  and paste `~/Library/Application Support/RS Re-ARMed/mods-data/rearmed-mods`. Delete the `assistant` folder. Removing the
+  mods doesn't delete it.

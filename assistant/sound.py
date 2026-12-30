@@ -22,7 +22,7 @@ def attributes(chart):
             continue
         for e in (got.get("Entries") or {}).values():
             if e.get("Attributes"):
-                return e["Attributes"]
+                return songs.cleaned(e["Attributes"])
     return None
 
 
@@ -38,7 +38,7 @@ def gear(tone):
         g = have.get(place)
         if not g:
             continue
-        knobs = ", ".join("%s %g" % (words(re.sub("^" + re.escape(g.get("Key", "")) + "_?", "", k)), round(v, 1)) for k, v in (g.get("KnobValues") or {}).items()
+        knobs = ", ".join("%s %g" % (words(re.sub("^" + re.escape(g.get("Key", "")) + "_?", "", k)), round(v, 1)) for k, v in list((g.get("KnobValues") or {}).items())[:24]
                           if isinstance(v, (int, float)))
         out.append("%s: %s%s" % (PLACES[place.rstrip("1234")], words(g.get("Key") or g.get("Type") or "?"), " (%s)" % knobs if knobs else ""))
     return out
@@ -64,21 +64,21 @@ def tones(chart):
 
 
 def label(tone, key):
-    kinds = [re.sub(r"^\$\[\d+\]", "", d).lower() for d in tone.get("ToneDescriptors") or []]
+    kinds = [re.sub(r"^\$\[\d+\]", "", d).lower() for d in (tone.get("ToneDescriptors") or [])[:4]]
     return "%s%s" % (tone.get("Name") or key, " (%s)" % ", ".join(kinds) if kinds else "")
 
 
 def tones_text(chart):
     when, every = tones(chart)
     out = ["%s: %d tone%s" % (chart.name, len({n for _, _, n in when}), "" if len({n for _, _, n in when}) == 1 else "s")]
-    for key in dict.fromkeys(n for _, _, n in when):
+    for key in list(dict.fromkeys(n for _, _, n in when))[:8]:
         t = every.get(key)
         places = []
         for a, b, n in when:
             if n == key:
                 s = chart.section_at(a + 0.1)
                 places.append("%s-%s%s" % (songs.clock(a), songs.clock(b), " from %s" % chart.section_label(s) if s else ""))
-        out.append("%s. Plays %s." % (label(t, key) if t else key + " (not in the song's file)", "; ".join(places)))
+        out.append("%s. Plays %s." % (label(t, key) if t else key + " (not in the song's file)", "; ".join(places[:12]) + (" and more" if len(places) > 12 else "")))
         if t:
             out += ["  %s" % g for g in gear(t)] or ["  no gear"]
     out.append("The names are the game's own for its gear, most of them after a real one. Knobs are the game's, mostly 0 to 100.")

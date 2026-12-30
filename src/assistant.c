@@ -16,6 +16,7 @@
 //   say SECONDS TEXT   over the game, a tab before its second line | notes   plans/NAME.notes was changed
 //   key CODE CHAR   any key, in a test game alone (RS_ASSISTANT_DEVELOPER=1) | press NAME   a key of the game's, for its tuner before a song: "west" (Delete) or "confirm" (Return)
 #include <errno.h>
+#include <math.h>
 #include <spawn.h>
 #include <strings.h>
 #include <sys/wait.h>
@@ -75,6 +76,7 @@ void assistant_file_name(char *out, size_t n, const char *s) {
 }
 
 // --- the chart out --------------------------------------------------------------------------------------------------
+static double finite_(double x) { return isfinite(x) ? x : 0; }  // (JSON has no other number)
 static void write_chart(const rc_chart *c, const char *name) {
   char path[1200], tmp[1210];
   snprintf(path, sizeof path, "%s/charts/%s.json", g_dir, name);
@@ -83,7 +85,7 @@ static void write_chart(const rc_chart *c, const char *name) {
   if (!f) { SAY("no %s: %s\n", tmp, strerror(errno)); return; }
   fprintf(f, "{\"format\":1,\"name\":"), assistant_json(f, c->name);
   fprintf(f, ",\"id\":"), assistant_json(f, c->id);
-  fprintf(f, ",\"length\":%.3f,\"capo\":%d,\"tuning\":[", c->song_length, c->capo);
+  fprintf(f, ",\"length\":%.3f,\"capo\":%d,\"tuning\":[", finite_(c->song_length), c->capo);
   for (int s = 0; s < 6 || (s < c->strings && s < 16); s++) fprintf(f, "%s%d", s ? "," : "", c->tuning[s]);
   fprintf(f, "],\n\"phrases\":[");
   for (int k = 0; k < c->nphrases; k++) {
@@ -92,15 +94,15 @@ static void write_chart(const rc_chart *c, const char *name) {
   }
   fprintf(f, "],\n\"iterations\":[");
   for (int k = 0; k < c->niterations; k++)
-    fprintf(f, "%s[%d,%.3f,%.3f]", k ? "," : "", c->iterations[k].phrase, c->iterations[k].start, c->iterations[k].end);
+    fprintf(f, "%s[%d,%.3f,%.3f]", k ? "," : "", c->iterations[k].phrase, finite_(c->iterations[k].start), finite_(c->iterations[k].end));
   fprintf(f, "],\n\"sections\":[");
   for (int k = 0; k < c->nsections; k++) {
     const rc_chart_section *s = &c->sections[k];
     fprintf(f, "%s{\"name\":", k ? "," : ""), assistant_json(f, s->name);
-    fprintf(f, ",\"number\":%d,\"start\":%.3f,\"end\":%.3f}", s->number, s->start, s->end);
+    fprintf(f, ",\"number\":%d,\"start\":%.3f,\"end\":%.3f}", s->number, finite_(s->start), finite_(s->end));
   }
   fprintf(f, "],\n\"beats\":[");
-  for (int k = 0; k < c->nbeats; k++) fprintf(f, "%s[%.3f,%d,%d]", k ? "," : "", c->beats[k].time, c->beats[k].bar, c->beats[k].beat);
+  for (int k = 0; k < c->nbeats; k++) fprintf(f, "%s[%.3f,%d,%d]", k ? "," : "", finite_(c->beats[k].time), c->beats[k].bar, c->beats[k].beat);
   fprintf(f, "],\n\"chords\":[");
   for (int k = 0; k < c->nchords; k++) {
     const rc_chart_chord *h = &c->chords[k];
@@ -117,19 +119,19 @@ static void write_chart(const rc_chart *c, const char *name) {
     fprintf(f, "%s\n[", l ? "," : "");
     for (int k = 0; k < c->levels[l].nnotes; k++) {
       const rc_chart_note *n = &c->levels[l].notes[k];
-      fprintf(f, "%s[%.4f,%.3f,%u,%d,%d,%d,%d,%d,%d,%.2f,%d,%d]", k ? "," : "", n->time, n->sustain, n->mask, n->string, n->fret,
-              n->chord, n->slide_to, n->slide_unpitched_to, n->finger, n->max_bend, n->phrase, n->iteration);
+      fprintf(f, "%s[%.4f,%.3f,%u,%d,%d,%d,%d,%d,%d,%.2f,%d,%d]", k ? "," : "", finite_(n->time), finite_(n->sustain), n->mask, n->string, n->fret,
+              n->chord, n->slide_to, n->slide_unpitched_to, n->finger, finite_(n->max_bend), n->phrase, n->iteration);
     }
     fputc(']', f);
   }
   fprintf(f, "],\n\"tones\":[");  // a change: time, and which of the arrangement's tones, 0 to 3 for A to D
-  for (int k = 0; k < c->ntones; k++) fprintf(f, "%s[%.3f,%d]", k ? "," : "", c->tones[k].time, c->tones[k].id);
+  for (int k = 0; k < c->ntones; k++) fprintf(f, "%s[%.3f,%d]", k ? "," : "", finite_(c->tones[k].time), c->tones[k].id);
   fprintf(f, "],\n\"hands\":[");  // the hand's places, by level: from, to, fret, how many frets
   for (int l = 0; l < c->nlevels; l++) {
     fprintf(f, "%s\n[", l ? "," : "");
     for (int k = 0; k < c->levels[l].nanchors; k++) {
       const rc_chart_anchor *a = &c->levels[l].anchors[k];
-      fprintf(f, "%s[%.3f,%.3f,%d,%d]", k ? "," : "", a->start, a->end, a->fret, a->width);
+      fprintf(f, "%s[%.3f,%.3f,%d,%d]", k ? "," : "", finite_(a->start), finite_(a->end), a->fret, a->width);
     }
     fputc(']', f);
   }
@@ -218,6 +220,10 @@ int assistant_edit(rc_chart *c, FILE *f, char *why, size_t size) {  // how many 
   for (int l = 0; l < c->nlevels; l++) rows += c->levels[l].nnotes;
   if (!fgets(line, sizeof line, f) || sscanf(line, "assistant-edit 1 %d", &notes) != 1) return refuse(why, size, "not an edit file");
   if (notes != rows) return refuse(why, size, "it is for a chart of %d notes, this has %d", notes, rows);
+  // RS Re-ARMed looks a chart over only after this, and what follows goes by these numbers
+  for (int l = 0; l < c->nlevels; l++)
+    for (int k = 0; k < c->levels[l].nnotes; k++)
+      if (c->levels[l].notes[k].chord >= c->nchords || c->levels[l].notes[k].chord_notes >= c->nchord_notes) return refuse(why, size, "the song has a note of a chord it doesn't have");
   for (int l = 0; l < c->nlevels; l++) if (!(drop[l] = calloc((size_t)c->levels[l].nnotes + 1, 1))) r = refuse(why, size, "no memory");
   for (int at = 2; !r && fgets(line, sizeof line, f); at++) {
     int l, i, a, b;
@@ -496,8 +502,12 @@ static int developer(void) {
   return v && !strcmp(v, "1");
 }
 static int press(const char *name) {
-  if (!strcmp(name, "west")) rsm_send_key(117, 0xf728);
-  else if (!strcmp(name, "confirm")) rsm_send_key(36, '\r');
+  // the tuner's way out, and the question that follows it: no other menu is anybody's to answer from outside
+  static double left = -1e9;
+  rc_game_state s = {.size = sizeof s};
+  if (rc_game_get(&s)) return -1;
+  if (!strcmp(name, "west") && !strcmp(s.menu, "LearnASong_PreSongTuner")) left = rsm_now(), rsm_send_key(117, 0xf728);
+  else if (!strcmp(name, "confirm") && !strcmp(s.menu, "SelectionListDialog") && rsm_now() - left < 30) rsm_send_key(36, '\r');
   else return -1;
   return 0;
 }
@@ -529,6 +539,7 @@ static void keep_ask(const char *text) {
   fclose(f);
   snprintf(line, sizeof line, "%s\t\"%.120s\"", g_listened > 0 && rsm_now() - g_listened < 90 ? "Asked" : "Kept for when your assistant listens", text);
   coach_say(line, 5);
+  SAY("a question is kept\n");
 }
 static int spoken(const char *text, int whole) {  // 1 when it was a command
   char said[160];
@@ -536,7 +547,7 @@ static int spoken(const char *text, int whole) {  // 1 when it was a command
   // before the player has stopped talking, only what must be quick: more may come after "loop"
   if (!whole && strncasecmp(text, "stop", 4) && strncasecmp(text, "pause", 5)) return 0;
   if (!*text) { coach_say("Nothing was heard", 2); return 0; }
-  if (talk_do(text, said, sizeof said)) { SAY("heard \"%s\": %s\n", text, said); coach_say(said, 3); return 1; }
+  if (talk_do(text, said, sizeof said)) { SAY("done as asked: %s\n", said); coach_say(said, 3); return 1; }
   if (whole) keep_ask(text);
   return 0;
 }
@@ -549,7 +560,7 @@ static void talk(void) {  // the talk key: the listener is started by the first 
   char start[1100], sock[1100], pid[16], name[80];
   snprintf(start, sizeof start, "%s/assistant/start.sh", rc_mods_home());
   if (access(start, X_OK)) snprintf(start, sizeof start, "%s/../assistant/start.sh", rc_mods_home());  // Learn & Play's home is in the Mac edition's
-  if (access(start, X_OK)) { coach_say("Talking needs its listener\tInstall it from Re-ARMed Mods", 6); return; }
+  if (access(start, X_OK)) { SAY("the listener isn't installed\n"), coach_say("Talking needs its listener\tInstall it from Re-ARMed Mods", 6); return; }
   snprintf(name, sizeof name, "user.uid.%d.rearmed-mods.assistant.talk.%d", (int)getuid(), (int)getpid());  // (this account's alone)
   static pid_t opener;
   if (g_listener) { notify_post(name); if (!g_pressed) g_pressed = rsm_now(); return; }
@@ -620,7 +631,9 @@ static void answer(const char *ask, char *out, size_t n) {
   const char *pictures = developer() ? getenv("RS_GL_SNAPSHOT_DIR") : NULL;
   if (pictures) fprintf(f, ",\"snapshots\":"), assistant_json(f, pictures);
   fputc('}', f);
-  fclose(f);
+  const int whole = !fflush(f) && ftell(f) < (long)n - 1;
+  fclose(f), out[n - 1] = 0;
+  if (!whole) snprintf(out, n, "{\"ok\":false,\"error\":\"the answer is too long\"}");
   if (r == -2) snprintf(out, n, "{\"ok\":false,\"error\":\"no such command\"}");
   if (r == -4) snprintf(out, n, "{\"ok\":false,\"error\":\"this build of RS Re-ARMed can't pause or start songs for a mod yet; the player does it\"}");
 }
@@ -653,7 +666,8 @@ static void *serve(void *arg) {
     char line[400], out[sizeof g_answer + 1];
     size_t n = 0;
     ssize_t k;
-    while (n < sizeof line - 1 && (k = read(s, line + n, sizeof line - 1 - n)) > 0) {
+    const time_t began = time(NULL);
+    while (n < sizeof line - 1 && time(NULL) - began < 6 && (k = read(s, line + n, sizeof line - 1 - n)) > 0) {
       n += (size_t)k;
       if (memchr(line, '\n', n)) break;
     }
@@ -738,7 +752,8 @@ static void tick(void) {
     for (int k = 0; k < 8; k++) {
       char d[1000];
       snprintf(d, sizeof d, "%s%s", g_dir, sub[k]);
-      if (mkdir(d, 0755) && errno != EEXIST) SAY("no %s: %s\n", d, strerror(errno));
+      if (mkdir(d, 0700) && errno != EEXIST) SAY("no %s: %s\n", d, strerror(errno));
+      if (!k) chmod(d, 0700);  // what was played and said is this account's alone
     }
     find_control(), open_socket();
   }

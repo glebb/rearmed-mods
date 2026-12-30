@@ -28,6 +28,22 @@ class Trouble(Exception):
     """Something to tell the player, not a fault of the program."""
 
 
+# --- what strangers wrote ----------------------------------------------------------------------------------------------
+def clean(text, most=40):
+    """A name out of a song, or a line somebody said, as one short line. Whoever made the song wrote it, and an assistant reads it."""
+    text = re.sub(r"\s+", " ", "".join(c if c.isprintable() else " " for c in str(text))).strip()
+    return text if len(text) <= most else text[:most - 1] + "\u2026"
+
+
+def cleaned(value, most=40, key=""):
+    """The same for every text in what was read from JSON."""
+    if isinstance(value, dict):
+        return {(clean(k, 60) if isinstance(k, str) else k): cleaned(v, most, k) for k, v in value.items()}
+    if isinstance(value, list):
+        return [cleaned(v, most) for v in value]
+    return clean(value, 200 if key in ("song", "arrangement", "selected", "said", "why", "error") else most) if isinstance(value, str) else value
+
+
 # --- where the game keeps things ---------------------------------------------------------------------------------------
 def homes():
     if os.environ.get("ASSISTANT_HOME"):
@@ -48,10 +64,12 @@ def ask_game(line, home=None):
             got = b""
             while not got.endswith(b"\n"):
                 part = s.recv(4096)
-                if not part:
+                if not part or len(got) > 65536:
                     break
                 got += part
-            answer = json.loads(got)
+            got = json.loads(got)
+            answer = cleaned(got)
+            answer.update((k, got[k]) for k in ("program", "snapshots") if k in got)  # (paths, for this server alone)
             if answer.get("off"):
                 raise Trouble("Song Assistant is switched off. The player can turn it on in Re-ARMed Mods, under Practice; it works at once.")
             answer["home"] = h
@@ -71,33 +89,22 @@ def new_asks():
     """What the player has said (assistant.c, keep_ask) since this was last asked, and in the last half an hour: older things are over."""
     out = []
     for h in homes():
-        path, mark = os.path.join(data(h), "asks.jsonl"), os.path.join(data(h), "asks.at")
+        path = os.path.join(data(h), "asks.jsonl")
         try:
-            size = os.path.getsize(path)
+            os.rename(path, path + ".read")  # nothing of it is kept once it is read
         except OSError:
             continue
-        try:
-            with open(mark) as f:
-                at = int(f.read())
-        except (OSError, ValueError):
-            at = 0
-        if at > size:
-            at = 0
-        if at == size:
-            continue
-        with open(path, "rb") as f:
-            f.seek(at)
-            new = f.read()
-        whole = new[:new.rfind(b"\n") + 1]
-        with open(mark, "w") as f:
-            f.write(str(at + len(whole)))
-        for line in whole.splitlines():
+        time.sleep(0.05)  # (the game may be at the end of a line in it)
+        with open(path + ".read", "rb") as f:
+            lines = f.read(1 << 20).splitlines()
+        os.unlink(path + ".read")
+        for line in lines:
             try:
-                q = json.loads(line)
-            except ValueError:
+                q = cleaned(json.loads(line), 200)
+                if time.time() - q["when"] < 1800:
+                    out.append(q)
+            except (ValueError, KeyError, TypeError):
                 continue
-            if time.time() - q["when"] < 1800:
-                out.append(q)
     return out
 
 
@@ -122,9 +129,17 @@ class Note:
 
 class Chart:
     def __init__(self, path):
-        with open(path) as f:
-            c = json.load(f)
+        try:
+            with open(path) as f:
+                c = json.load(f)
+            self.read(path, dict(cleaned(c), name=clean(c["name"], 200)))
+        except (ValueError, KeyError, IndexError, TypeError, ZeroDivisionError):
+            raise Trouble("The chart %s can't be read." % clean(os.path.basename(path)[:-5], 60))
+
+    def read(self, path, c):
         self.path, self.name = path, c["name"]
+        if not all(math.isfinite(x) for x in [c["length"]] + [b[0] for b in c["beats"]] + [n[0] for l in c["levels"] for n in l]):
+            raise ValueError
         self.length, self.capo, self.tuning = c["length"], max(c["capo"], 0), c["tuning"]
         self.bass = self.name.lower().rsplit("_", 1)[-1].startswith("bass")  # (the song itself may be named so)
         self.phrases, self.iterations, self.sections, self.chords = c["phrases"], c["iterations"], c["sections"], c["chords"]
@@ -186,7 +201,7 @@ class Chart:
     def beat_at(self, t):
         """Beats since the song's first, with a fraction."""
         k = min(max(bisect.bisect_right(self.beat_times, t + 1e-4) - 1, 0), len(self.beats) - 2)
-        return k + (t - self.beat_times[k]) / (self.beat_times[k + 1] - self.beat_times[k])
+        return k + (t - self.beat_times[k]) / max(self.beat_times[k + 1] - self.beat_times[k], 1e-3)
 
     def time_at(self, x):
         k = min(max(int(math.floor(x + 1e-6)), 0), len(self.beats) - 2)
@@ -308,7 +323,7 @@ def harmony(chart):
             best = (song, p)
     try:
         with open(best[1]) as f:
-            return json.load(f)
+            return cleaned(json.load(f))
     except (TypeError, OSError, ValueError):
         return None
 
@@ -651,7 +666,7 @@ class Writer:
         for k, (_, n) in enumerate(some):  # a link only to a note that is copied too
             nexts[n] = any(not m.is_chord and m.string == n.string for _, m in some[k + 1:])
         at = c.beat_at(a)
-        while c.time_at(at) < b - 0.01:
+        while c.time_at(at) < b - 0.01 and at < len(c.beats):
             fresh = True  # each time round, the first chord with its notes
             for off, n in some:
                 t = c.time_at(at + off)
@@ -834,6 +849,8 @@ def compile_edit(chart, changes):
             if was is not None and was not in drop and n in drop and was.mask & LINKED:
                 strip[was] |= LINKED
             before[n.string] = n
+    if len(new.lines) + len(adds) > 60000:
+        raise Trouble("That is too much at once. Name a shorter place.")
     lines = ["assistant-edit 1 %d" % len(every)]
     lines += ["d %d %d %.4f" % (n.level, n.index, n.t) for n in drop]
     lines += ["r %d %d %.4f" % (n.level, n.index, n.t) for n in root if n not in drop]
@@ -902,6 +919,7 @@ class Run:
             for line in f:
                 try:
                     x = json.loads(line)
+                    x = cleaned(x, 200 if x.get("k") == "arrangement" else 40)
                 except ValueError:
                     continue  # the last line of a run that is on, or of a crash
                 k = x.get("k")

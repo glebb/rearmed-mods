@@ -3,23 +3,61 @@
 // player stops talking, hands the text to the game over its socket, and turns the microphone off again. The game does the
 // plain commands and keeps the rest for the assistant.
 //
-// Recognition is on the device or not at all, and start.sh runs this with RS Re-ARMed's network guard: no sound and no
-// text can leave the Mac from here. Nothing is written to disk.
+// Recognition is on the device or not at all, and the program shuts itself off from the network before anything else
+// (offline), so no sound and no text can leave the Mac from here. The sound isn't written to disk. It is signed with the
+// hardened runtime, so no other program can put code into it and listen with its permission, and it talks to the game of
+// its own RS Re-ARMed alone (ours).
 //
 //   rs-listen --socket PATH --pid GAME [--mic NAME] [--language en-US]
 //   rs-listen --file WAV [--language en-US]     prints what it hears in a file (tests)
 #import <AVFoundation/AVFoundation.h>
 #import <AppKit/AppKit.h>
 #import <Speech/Speech.h>
-#include <dlfcn.h>
 #include <fcntl.h>
+#include <libproc.h>
+#include <netinet/in.h>
 #include <notify.h>
+#include <sandbox.h>
 #include <sys/file.h>
 #include <sys/socket.h>
 #include <sys/un.h>
 
 static NSString *g_socket, *g_mic, *g_language = @"en-US", *g_file;
 static pid_t g_game;
+
+// No network for this program from here on, by the system itself: the game's socket is all that is left. (macOS 27 ends a program that asks for the named
+// profile, kSBXProfileNoInternet.) Tried, too
+static int offline(void) {
+  char *why = NULL;
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+  NSMutableString *rules = [NSMutableString stringWithString:@"(version 1)(allow default)(deny network*)"];
+  char real[PATH_MAX];
+  if (g_socket && realpath(g_socket.fileSystemRepresentation, real))
+    [rules appendFormat:@"(allow network-outbound (remote unix-socket (path-literal \"%@\")))",
+                        [[@(real) stringByReplacingOccurrencesOfString:@"\\" withString:@"\\\\"] stringByReplacingOccurrencesOfString:@"\"" withString:@"\\\""]];
+  if (sandbox_init(rules.UTF8String, 0, &why)) return fprintf(stderr, "%s\n", why ? why : "no sandbox"), 0;
+#pragma clang diagnostic pop
+  struct sockaddr_in a = {.sin_family = AF_INET, .sin_port = htons(9), .sin_addr.s_addr = htonl(INADDR_LOOPBACK)};
+  const int s = socket(AF_INET, SOCK_STREAM, 0);
+  const int refused = s < 0 || (connect(s, (struct sockaddr *)&a, sizeof a) && errno == EPERM);
+  if (s >= 0) close(s);
+  return refused;
+}
+// The socket is the one of the RS Re-ARMed this app is in (<home>/assistant/), or of its Learn & Play, and the process is the game
+static int ours(void) {
+  NSString *home = NSBundle.mainBundle.bundlePath.stringByDeletingLastPathComponent.stringByDeletingLastPathComponent.stringByResolvingSymlinksInPath;
+  NSString *at = g_socket.stringByStandardizingPath.stringByResolvingSymlinksInPath;
+  char path[PROC_PIDPATHINFO_MAXSIZE] = "";
+  proc_pidpath(g_game, path, sizeof path);
+  NSString *program = @(path).lastPathComponent;
+  return ([at isEqualToString:[home stringByAppendingPathComponent:@"assistant.sock"]] || [at isEqualToString:[home stringByAppendingPathComponent:@"learn-play/assistant.sock"]]) &&
+         ([program isEqualToString:@"Rocksmith2014"] || [program isEqualToString:@"rs2014_lp"]);
+}
+static int game_at(int s) {  // that very process is at the other end
+  pid_t pid = 0;
+  return !getsockopt(s, SOL_LOCAL, LOCAL_PEERPID, &pid, &(socklen_t){sizeof pid}) && pid == g_game;
+}
 
 static NSString *tell(NSString *line) {  // the game's answer, or nil
   struct sockaddr_un a = {.sun_family = AF_UNIX};
@@ -30,7 +68,7 @@ static NSString *tell(NSString *line) {  // the game's answer, or nil
   setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &(struct timeval){.tv_sec = 4}, sizeof(struct timeval));
   NSMutableData *got = NSMutableData.data;
   NSData *d = [[line stringByAppendingString:@"\n"] dataUsingEncoding:NSUTF8StringEncoding];
-  if (!connect(s, (struct sockaddr *)&a, sizeof a) && send(s, d.bytes, d.length, 0) == (ssize_t)d.length) {
+  if (!connect(s, (struct sockaddr *)&a, sizeof a) && game_at(s) && send(s, d.bytes, d.length, 0) == (ssize_t)d.length) {
     char b[4096];
     for (ssize_t n; (n = recv(s, b, sizeof b, 0)) > 0;) [got appendBytes:b length:(NSUInteger)n];
   }
@@ -180,11 +218,12 @@ int main(int argc, char **argv) {
       else if (!strcmp(argv[k], "--language") && v.length) g_language = v;
       else if (!strcmp(argv[k], "--file")) g_file = v;
     }
+    if (!offline()) return fprintf(stderr, "the network can't be shut off: not listening\n"), 3;
     [NSApplication sharedApplication];
     Ears *ears = [Ears new];
     if (g_file) { [ears file]; [NSApp run]; }
     if (!g_socket || g_game <= 1) return fprintf(stderr, "rs-listen --socket PATH --pid GAME\n"), 2;
-    if (!dlsym(RTLD_DEFAULT, "rs_netguard_init")) return fprintf(stderr, "the network guard isn't in force: not listening\n"), 3;
+    if (!ours()) return fprintf(stderr, "that isn't the game of this RS Re-ARMed: not listening\n"), 3;
     // one for each game: two would do everything that is said twice. The lock goes with the program
     const int lock = open([NSTemporaryDirectory() stringByAppendingFormat:@"rearmed-mods.assistant.%d", g_game].fileSystemRepresentation, O_CREAT | O_RDWR | O_CLOEXEC, 0600);
     if (lock < 0 || flock(lock, LOCK_EX | LOCK_NB)) return fprintf(stderr, "another listener has this game\n"), 4;

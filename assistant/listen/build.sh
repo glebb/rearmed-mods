@@ -10,7 +10,7 @@ mkdir -p "$app/Contents/MacOS"
 clang -arch arm64 -O2 -Wall -fobjc-arc -mmacosx-version-min=14.0 "$here/listen.m" -framework AppKit -framework AVFoundation \
   -framework CoreMedia -framework CoreAudio -framework Speech -o "$app/Contents/MacOS/rs-listen"
 cp "$here/Info.plist" "$app/Contents/Info.plist"
-codesign --force -s - "$app"
+codesign --force -s - -o runtime --entitlements "$here/listen.entitlements" "$app"
 cp "$here/start.sh" "$here"/../*.py "$here/../GUIDE.md" "$out/"
 rm -f "$out"/test_*.py
 echo "built: $out"
