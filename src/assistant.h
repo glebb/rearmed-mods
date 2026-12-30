@@ -65,6 +65,8 @@ void coach_say(const char *text, double seconds);  // over the game; a tab begin
 void coach_notes(void);                              // plans/NAME.notes was changed
 void coach_state(FILE *f);  // as a JSON value
 void coach_quiet(void);     // off, and nothing on the screen
+double coach_from(void);    // where the coach's passage begins again, -1 when it has none
+void coach_speed(float v);  // the player has set the song's speed: the coach goes on from it
 int coach_busy(void);       // a passage over and over, or sections that grow
 
 // assistant_talk.c, on the game's thread: does what was said when all of it is a plain command. 1: done, or told why not, in

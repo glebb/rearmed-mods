@@ -149,11 +149,16 @@ static int go_section(const rc_chart *c, int k) { g_aim = c->sections[k].start; 
 static int here(const rc_chart *c, double now) { return section_at(c, g_aim > now && g_aim - now < 1.8 ? g_aim : now); }
 
 // --- a command ----------------------------------------------------------------------------------------------------------
+static int last_bars(words *o, int *n) {  // "loop the last two bars"; "loop the last chorus" is a section's
+  if (!is(o, "loop last") && !is(o, "repeat last") && !is(o, "practice last")) return 0;
+  if ((*n = number(o)) < 1) *n = 1;
+  return (is(o, "bars") || is(o, "bar")) && !left(o);
+}
 #define ONE_OF(...) ((const char *const[]){__VA_ARGS__, NULL})
 static int speed_to(float want, char *said, size_t n) {
   want = fminf(fmaxf(roundf(want), 25), 100);
   const int r = rc_play_speed(want);
-  if (!r) snprintf(said, n, want == 100 ? "Full speed" : "Speed %.0f%%", want);
+  if (!r) coach_speed(want), snprintf(said, n, want == 100 ? "Full speed" : "Speed %.0f%%", want);
   return r;
 }
 
@@ -196,7 +201,7 @@ int talk_do(const char *text, char *said, size_t n) {
   } else if (!c || !c->nsections || !c->nbeats) {
     return 0;
   } else if (all(&o, ONE_OF("again", "repeat", "repeat that", "one more time", "once more", "play again", "play that again", "from top section", "try again"))) {
-    if (assistant_looping()) r = go(assistant_loop_from()), snprintf(said, n, "Again");
+    if (assistant_looping() || coach_from() >= 0) r = go(coach_from() >= 0 ? coach_from() : assistant_loop_from()), snprintf(said, n, "Again");
     else {
       k = here(c, now);
       if (k && now - c->sections[k].start < 3) k--;
@@ -216,9 +221,7 @@ int talk_do(const char *text, char *said, size_t n) {
   } else if (all(&o, ONE_OF("loop", "loop this", "loop this section", "loop section", "loop that", "repeat this", "repeat this section", "practice this", "practice this section"))) {
     k = here(c, now);
     if (!(r = assistant_loop(c->sections[k].start - 1.5, c->sections[k].end))) label(c, k, name, sizeof name), snprintf(said, n, "Over and over: %s", name);
-  } else if (o.at = 0, is(&o, "loop last") || is(&o, "repeat last") || is(&o, "practice last")) {
-    if ((v = number(&o)) < 1) v = 1;
-    if (!(is(&o, "bars") || is(&o, "bar")) || left(&o)) return 0;
+  } else if (o.at = 0, last_bars(&o, &v)) {
     k = bar_at(c, now), from = bar_time(c, k - v > 1 ? k - v : 1), to = bar_time(c, k);
     if (from < 0 || to < from + 1) return 0;
     if (!(r = assistant_loop(from - 0.5, to))) snprintf(said, n, v == 1 ? "Over and over: the last bar" : "Over and over: the last %d bars", v);

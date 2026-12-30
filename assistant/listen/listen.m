@@ -11,7 +11,10 @@
 #import <AVFoundation/AVFoundation.h>
 #import <AppKit/AppKit.h>
 #import <Speech/Speech.h>
+#include <dlfcn.h>
+#include <fcntl.h>
 #include <notify.h>
+#include <sys/file.h>
 #include <sys/socket.h>
 #include <sys/un.h>
 
@@ -78,6 +81,7 @@ static void show(NSString *text) { NSLog(@"%@", text); tell([@"say 6 " stringByA
 }
 - (void)press {
   if (_session) { [self end]; return; }  // a second press: done talking
+  tell(@"here");
   [SFSpeechRecognizer requestAuthorization:^(SFSpeechRecognizerAuthorizationStatus status) {
     [AVCaptureDevice requestAccessForMediaType:AVMediaTypeAudio completionHandler:^(BOOL ok) {
       dispatch_async(dispatch_get_main_queue(), ^{
@@ -180,11 +184,15 @@ int main(int argc, char **argv) {
     Ears *ears = [Ears new];
     if (g_file) { [ears file]; [NSApp run]; }
     if (!g_socket || g_game <= 1) return fprintf(stderr, "rs-listen --socket PATH --pid GAME\n"), 2;
+    if (!dlsym(RTLD_DEFAULT, "rs_netguard_init")) return fprintf(stderr, "the network guard isn't in force: not listening\n"), 3;
+    // one for each game: two would do everything that is said twice. The lock goes with the program
+    const int lock = open([NSTemporaryDirectory() stringByAppendingFormat:@"rearmed-mods.assistant.%d", g_game].fileSystemRepresentation, O_CREAT | O_RDWR | O_CLOEXEC, 0600);
+    if (lock < 0 || flock(lock, LOCK_EX | LOCK_NB)) return fprintf(stderr, "another listener has this game\n"), 4;
     int token;
-    const char *name = [NSString stringWithFormat:@"rearmed-mods.assistant.talk.%d", g_game].UTF8String;
+    const char *name = [NSString stringWithFormat:@"user.uid.%d.rearmed-mods.assistant.talk.%d", getuid(), g_game].UTF8String;
     notify_register_dispatch(name, &token, dispatch_get_main_queue(), ^(int t) { [ears press]; });
     int off;
-    notify_register_dispatch([NSString stringWithFormat:@"rearmed-mods.assistant.off.%d", g_game].UTF8String, &off, dispatch_get_main_queue(), ^(int t) { exit(0); });
+    notify_register_dispatch([NSString stringWithFormat:@"user.uid.%d.rearmed-mods.assistant.off.%d", getuid(), g_game].UTF8String, &off, dispatch_get_main_queue(), ^(int t) { exit(0); });
     dispatch_source_t over = dispatch_source_create(DISPATCH_SOURCE_TYPE_PROC, (uintptr_t)g_game, DISPATCH_PROC_EXIT, dispatch_get_main_queue());
     dispatch_source_set_event_handler(over, ^{ exit(0); });
     dispatch_resume(over);

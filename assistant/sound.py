@@ -12,8 +12,11 @@ PLACES = {"PrePedal": "pedal before the amp", "Amp": "amp", "PostPedal": "pedal 
 
 def attributes(chart):
     for h in songs.homes():
+        d, name = os.path.join(songs.data(h), "songs"), os.path.basename(chart.path)
         try:
-            with open(os.path.join(songs.data(h), "songs", os.path.basename(chart.path))) as f:
+            # (the archive may write the name with other capitals than the game)
+            name = next((n for n in os.listdir(d) if n.lower() == name.lower()), name)
+            with open(os.path.join(d, name)) as f:
                 got = json.load(f)
         except (OSError, ValueError):
             continue
@@ -88,13 +91,13 @@ def tuning(chart, before=None):
     other = before if before and before.nstrings == chart.nstrings else None
     rows = []
     for s in reversed(range(chart.nstrings)):
-        by = chart.pitch(s, 0) - (other.pitch(s, 0) if other else chart.pitch(s, 0) - chart.tuning[s])
-        midi = chart.pitch(s, 0)
+        midi = chart.tuned(s)
+        by = midi - other.tuned(s) if other else chart.tuning[s]
         rows.append("- string %d: %s%d%s" % (chart.nstrings - s, songs.NAMES[midi % 12], midi // 12 - 1, ", %s %d semitone%s" % ("up" if by > 0 else "down", abs(by), "" if abs(by) == 1 else "s") if by else ", as it is"))
     out.append("From the tuning of %s:" % other.name if other else "From E standard:")
     out += rows
     if chart.capo > 0:
-        out.append("With a capo on fret %d; the notes above are without it." % chart.capo)
+        out.append("Then a capo on fret %d. The notes above are the strings without it." % chart.capo)
     cents = (attributes(chart) or {}).get("CentOffset") or 0
     if abs(cents) >= 1:
         out.append("The song is tuned %+.0f cents off A = 440 Hz (A = %.1f Hz)." % (cents, 440 * 2 ** (cents / 1200)))

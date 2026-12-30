@@ -126,7 +126,7 @@ class Chart:
             c = json.load(f)
         self.path, self.name = path, c["name"]
         self.length, self.capo, self.tuning = c["length"], max(c["capo"], 0), c["tuning"]
-        self.bass = "bass" in self.name.lower()
+        self.bass = self.name.lower().rsplit("_", 1)[-1].startswith("bass")  # (the song itself may be named so)
         self.phrases, self.iterations, self.sections, self.chords = c["phrases"], c["iterations"], c["sections"], c["chords"]
         self.beats = c["beats"]
         self.tones, self.hands = c.get("tones", []), c.get("hands")  # (not in a chart kept by an older version)
@@ -134,6 +134,8 @@ class Chart:
         self.levels = [[Note(l, i, row) for i, row in enumerate(rows)] for l, rows in enumerate(c["levels"])]
         self.full = sorted((n for l in self.levels for n in l if 0 <= n.phrase < len(self.phrases)
                             and self.phrases[n.phrase]["most"] == n.level), key=lambda n: n.t)
+        if any(n.string > 5 for l in self.levels for n in l):
+            raise Trouble("%s is for a guitar with more than six strings. Song Assistant doesn't know those yet." % self.name)
 
     # strings as players count them: 1 the thinnest
     @property
@@ -143,8 +145,12 @@ class Chart:
     def said(self, string):
         return self.nstrings - string
 
-    def pitch(self, string, fret):
-        return (BASS if self.bass else GUITAR)[string] + self.tuning[string] + (fret if fret > 0 else self.capo)
+    def tuned(self, string):
+        """The open string as it is tuned, without the capo."""
+        return (BASS if self.bass else GUITAR)[string] + self.tuning[string]
+
+    def pitch(self, string, fret):  # (frets count from the nut with a capo too; 0 is the string from the capo on)
+        return self.tuned(string) + (fret if fret > 0 else self.capo)
 
     def pitches(self, n):
         if not n.is_chord:
@@ -287,13 +293,18 @@ MAJOR = (6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88)
 MINOR = (6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17)
 
 
+def plain(name):
+    """A chart's or a song's name as the mod names its files (assistant_file_name)."""
+    return re.sub(rb"[^A-Za-z0-9_-]", b"_", name.encode()).decode()
+
+
 def harmony(chart):
     """What Nashville Numbers found of the song from all its arrangements: {"key", "tonic", "mode", "set", "likely", "chords"},
     or None before the game has loaded the song with Song Assistant on."""
     best = None
     for p in newest("harmony/*.json"):
         song = os.path.basename(p)[:-5].lower()
-        if chart.name.lower().startswith(song + "_") and (best is None or len(song) > len(best[0])):
+        if plain(chart.name).lower().startswith(song + "_") and (best is None or len(song) > len(best[0])):
             best = (song, p)
     try:
         with open(best[1]) as f:
@@ -421,7 +432,7 @@ def tab(chart, notes, per_line=4):
 
 
 def tuning_text(chart):
-    letters = " ".join(NAMES[chart.pitch(s, 0) % 12] for s in range(chart.nstrings))
+    letters = " ".join(NAMES[chart.tuned(s) % 12] for s in range(chart.nstrings))
     t = chart.tuning[:chart.nstrings]
     known = {(0,) * 6: "E standard", (-1,) * 6: "Eb standard", (-2,) * 6: "D standard", (-2, 0, 0, 0, 0, 0): "drop D",
              (-3, -1, -1, -1, -1, -1): "drop Db", (0,) * 4: "E standard", (-1,) * 4: "Eb standard", (-2, 0, 0, 0): "drop D"}
@@ -551,6 +562,10 @@ class Writer:
             if not got:
                 raise Trouble("No shape is known for \"%s\". Give its frets from the thickest string, like \"x02210\"." % text)
             name, frets, hand = got
+            if name:  # (found from the capo on)
+                frets = [f + c.capo if f > 0 else f for f in frets]
+            elif any(0 < f <= c.capo for f in frets):
+                raise Trouble("\"%s\" has a fret behind the capo: count the frets from the nut, and 0 for a string from the capo on." % text)
             self.shapes.append("k %s %s" % (" ".join(map(str, frets + hand + [c.pitch(s, f) if f >= 0 else -1 for s, f in enumerate(frets)])), name))
             self.new[text] = (len(c.chords) + len(self.shapes) - 1, frets)
         return self.new[text]
@@ -562,13 +577,14 @@ class Writer:
     def hands(self, a, b, places):
         """The hand's place over a..b for [(time, frets)]: it moves only when four frets don't reach."""
         lo = hi = None
-        start = a
-        for t, frets in sorted(places):
-            frets = [f for f in frets if f > 0]
+        start, at = a, defaultdict(list)
+        for t, frets in places:
+            at[round(t, 3)] += [f for f in frets if f > 0]  # what is held together goes together, however far apart
+        for t, frets in sorted(at.items()):
             if not frets:
                 continue
             x, y = min(frets), max(frets)
-            if lo is None or (max(hi, y) - min(lo, x) <= 3):
+            if lo is None or max(hi, y) - min(lo, x) <= 3 or t - 0.01 < start + 0.005:
                 lo, hi = (x, y) if lo is None else (min(lo, x), max(hi, y))
                 continue
             self.lines.append("p %.3f %.3f %d %d" % (start, t - 0.01, lo, max(4, hi - lo + 1)))
@@ -577,9 +593,13 @@ class Writer:
 
     def write(self, a, b, items):
         """items: [(beat, beats long, {"string", "fret", "techniques", "slide_to", "bend"} or {"chord"})]"""
-        c, places, held, last = self.c, [], [], None
+        c, places, held, last, there = self.c, [], [], None, {}
         for x, long, n in sorted(items, key=lambda i: i[0]):
             t = c.time_at(x)
+            used, what = there.setdefault(round(t, 2), set()), "all" if n.get("chord") else n["string"]
+            if what in used or "all" in used or (used and what == "all"):
+                raise Trouble("Bar %d beat %.4g has two notes on one string, or something beside a chord." % c.bar_beat(t))
+            used.add(what)
             if not a - 0.01 <= t < b:
                 bar, beat = c.bar_beat(t)
                 raise Trouble("Bar %d beat %g is outside the place the part is for." % (bar, beat))
@@ -594,13 +614,15 @@ class Writer:
                     held[-1][2:] = [t + max(keep, 0.1), t]
                 else:
                     if held:
-                        held[-1][2] = min(held[-1][2], t - 0.02)
+                        held[-1][2] = min(held[-1][2], max(t - 0.02, held[-1][1] + 0.01))
                     held.append([k, t, t + max(keep, 0.1), t])
                 last = None
                 continue
             s, f = c.nstrings - int(n["string"]), int(n["fret"])
             if not 0 <= s < c.nstrings or not 0 <= f <= 24:
                 raise Trouble("There is no string %s fret %s." % (n["string"], n["fret"]))
+            if 0 < f <= c.capo:
+                raise Trouble("Fret %d is behind the capo on %d." % (f, c.capo))
             bits = 0
             for q in n.get("techniques") or []:
                 q = q.lower().replace("_", " ")
@@ -644,7 +666,7 @@ class Writer:
                         held[-1][2] = t + max(keep, 0.1)
                     else:
                         if held:
-                            held[-1][2] = min(held[-1][2], t - 0.02)
+                            held[-1][2] = min(held[-1][2], max(t - 0.02, held[-1][1] + 0.01))
                         held.append([n.chord, t, t + max(keep, 0.1)])
             at += y - x
         self.lines += ["H %d %.3f %.3f" % tuple(h) for h in held]
@@ -680,7 +702,7 @@ def written(chart, op, a, b, w):
                 if not got:
                     raise Trouble("For a bass, `chords` are names like \"Am\".")
                 s, f = min(((s, (got[2] - c.pitch(s, 0)) % 12) for s in range(2)), key=lambda q: q[1])
-                n = {"string": c.said(s), "fret": f}
+                n = {"string": c.said(s), "fret": f + c.capo if f else 0}
             out.append((x, min(end - x, 4), n))
         w.write(a, b, out)
     else:
@@ -778,12 +800,12 @@ def compile_edit(chart, changes):
                 rows = op.get("notes") or []
                 if not rows:
                     raise Trouble("%s needs `notes`." % kind)
-                places = []
+                put = []
                 for r in rows:
                     t, s, f = float(r["time"]), chart.nstrings - int(r["string"]), int(r["fret"])
                     if not 0 <= s < chart.nstrings or not 0 <= f <= 24:
                         raise Trouble("There is no string %s fret %s." % (r["string"], f))
-                    places.append((t, f))
+                    put.append((t, f))
                     if kind == "add_notes":
                         for l in range(len(chart.levels)):  # at every level: each phrase shows one of them
                             adds.append((l, t, s, f, float(r.get("sustain") or 0)))
@@ -795,9 +817,9 @@ def compile_edit(chart, changes):
                             t, "is %s" % ", ".join("a chord" if n.is_chord else "string %d fret %d" % (chart.said(n.string), n.fret) for n in there) if there else "is no note"))
                     for n in same:
                         moved[n] = (s, f)
-                fretted = [f for _, f in places if f] or [1]
+                fretted = [f for _, f in put if f] or [1]
                 lo, hi = min(fretted), max(fretted)
-                extra.append("p %.3f %.3f %d %d" % (min(t for t, _ in places) - 0.01, max(t for t, _ in places) + 0.05, lo, max(4, hi - lo + 1)))
+                extra.append("p %.3f %.3f %d %d" % (min(t for t, _ in put) - 0.01, max(t for t, _ in put) + 0.05, lo, max(4, hi - lo + 1)))
                 break  # (single notes have their own times: the spans don't matter)
     # what a dropped note leaves behind: a link to it, and a hammer-on or pull-off from it
     for level in chart.levels:
@@ -1276,6 +1298,8 @@ def plan_text(chart, parts, loop=None):
         rows += [(t, r, p + base if p >= 0 else -1) for t, r, p in ranked(chart, a, b)]
     if not rows:
         raise Trouble("Nothing is played there.")
+    if len(parts) > 48 or len(rows) > 6000:  # (what the mod takes: PARTS and NOTES in assistant_coach.c)
+        raise Trouble("That is too much at once. Name fewer sections.")
     return "\n".join(lines + ["n %.4f %.4f %d" % r for r in rows] + ["end"]) + "\n"
 
 

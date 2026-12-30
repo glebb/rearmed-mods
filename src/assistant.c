@@ -19,6 +19,7 @@
 #include <spawn.h>
 #include <strings.h>
 #include <sys/wait.h>
+#include <poll.h>
 #include <pthread.h>
 #include <stdarg.h>
 #include <dlfcn.h>
@@ -42,15 +43,24 @@
 assistant_calls assistant_rc;
 #endif
 char assistant_dir[900];
+static _Atomic int g_on;  // the switch
 #define g_dir assistant_dir
 
 void assistant_json(FILE *f, const char *s) {
   fputc('"', f);
   for (; *s; s++) {
-    unsigned char b = (unsigned char)*s;
+    const unsigned char b = (unsigned char)*s;
     if (b == '"' || b == '\\') fputc('\\', f), fputc(b, f);
-    else if (b < 0x20 || b >= 0x7f) fprintf(f, "\\u%04x", b);
-    else fputc(b, f);
+    else if (b < 0x20 || b == 0x7f) fprintf(f, "\\u%04x", b);
+    else if (b < 0x80) fputc(b, f);
+    else {  // UTF-8 as it is; a letter that was cut, or is none, as a question mark
+      const int more = b >= 0xc2 && b < 0xe0 ? 1 : b >= 0xe0 && b < 0xf0 ? 2 : b >= 0xf0 && b < 0xf5 ? 3 : 0;
+      const unsigned char c = (unsigned char)s[1];
+      int k = 0;
+      while (k < more && ((unsigned char)s[k + 1] & 0xc0) == 0x80) k++;
+      if (!more || k < more || (b == 0xe0 && c < 0xa0) || (b == 0xed && c > 0x9f) || (b == 0xf0 && c < 0x90) || (b == 0xf4 && c > 0x8f)) { fputc('?', f), s += k; continue; }
+      fwrite(s, 1, (size_t)more + 1, f), s += more;
+    }
   }
   fputc('"', f);
 }
@@ -74,7 +84,7 @@ static void write_chart(const rc_chart *c, const char *name) {
   fprintf(f, "{\"format\":1,\"name\":"), assistant_json(f, c->name);
   fprintf(f, ",\"id\":"), assistant_json(f, c->id);
   fprintf(f, ",\"length\":%.3f,\"capo\":%d,\"tuning\":[", c->song_length, c->capo);
-  for (int s = 0; s < 6; s++) fprintf(f, "%s%d", s ? "," : "", c->tuning[s]);
+  for (int s = 0; s < 6 || (s < c->strings && s < 16); s++) fprintf(f, "%s%d", s ? "," : "", c->tuning[s]);
   fprintf(f, "],\n\"phrases\":[");
   for (int k = 0; k < c->nphrases; k++) {
     fprintf(f, "%s{\"name\":", k ? "," : ""), assistant_json(f, c->phrases[k].name);
@@ -312,6 +322,57 @@ int assistant_edit(rc_chart *c, FILE *f, char *why, size_t size) {  // how many 
   return r ? -1 : done;
 }
 
+// RS Re-ARMed looks a changed chart over after on_chart, and uses the song's own when something is wrong with it. So whether
+// it took the changes shows only in the chart the player gets: one that is as it was before them is a refusal.
+static uint64_t mix(uint64_t h, const void *p, size_t n) {
+  for (const unsigned char *b = p; n--; b++) h = (h ^ *b) * 0x100000001b3ull;
+  return h;
+}
+static uint64_t looks(const rc_chart *c) {
+  uint64_t h = 0xcbf29ce484222325ull;
+  for (int l = 0; l < c->nlevels; l++) {
+    h = mix(h, &c->levels[l].nnotes, sizeof(int32_t)), h = mix(h, &c->levels[l].nanchors, sizeof(int32_t));
+    for (int k = 0; k < c->levels[l].nnotes; k++) {
+      const rc_chart_note *n = &c->levels[l].notes[k];
+      h = mix(h, &n->time, sizeof n->time), h = mix(h, &n->mask, sizeof n->mask), h = mix(h, &n->sustain, sizeof n->sustain);
+      h = mix(h, &n->string, sizeof n->string), h = mix(h, &n->fret, sizeof n->fret), h = mix(h, &n->chord, sizeof n->chord);
+    }
+    for (int k = 0; k < c->levels[l].nanchors; k++) h = mix(h, &c->levels[l].anchors[k].fret, sizeof(int32_t)), h = mix(h, &c->levels[l].anchors[k].start, sizeof(float));
+  }
+  for (int k = 0; k < c->nphrases; k++) h = mix(h, &c->phrases[k].max_difficulty, sizeof c->phrases[k].max_difficulty);
+  return h;
+}
+static pthread_mutex_t g_asked_lock = PTHREAD_MUTEX_INITIALIZER;
+static struct { char name[200]; uint64_t before; int n; } g_changed[16];  // the charts changed last, as they were
+static void keep_done(const char *name, int n, const char *why) {
+  char path[1200];
+  snprintf(path, sizeof path, "%s/edits/%s.done", g_dir, name);
+  FILE *f = fopen(path, "w");
+  if (f) fprintf(f, "%ld %d %s\n", (long)time(NULL), n, why), fclose(f);
+}
+static void changed(const char *name, uint64_t before, int n) {  // n: 0 when it isn't changed now
+  static int at;
+  pthread_mutex_lock(&g_asked_lock);
+  int k = 0;
+  while (k < 16 && strcmp(g_changed[k].name, name)) k++;
+  if (k == 16 && n) k = at, at = (at + 1) % 16;
+  if (k < 16) snprintf(g_changed[k].name, sizeof g_changed[k].name, "%s", n ? name : ""), g_changed[k].before = before, g_changed[k].n = n;
+  pthread_mutex_unlock(&g_asked_lock);
+}
+static void see_whether_taken(const rc_chart *c) {  // the chart that is played: once for each song
+  char name[200];
+  int n = 0;
+  uint64_t before = 0;
+  assistant_file_name(name, sizeof name, c->name);
+  pthread_mutex_lock(&g_asked_lock);
+  for (int k = 0; k < 16; k++) if (!strcmp(g_changed[k].name, name)) n = g_changed[k].n, before = g_changed[k].before, g_changed[k].name[0] = 0;
+  pthread_mutex_unlock(&g_asked_lock);
+  if (!n) return;
+  if (looks(c) != before) { keep_done(name, n, ""); return; }
+  SAY("%s: RS Re-ARMed refused the changes\n", c->name);
+  keep_done(name, -1, "RS Re-ARMed found a mistake in the changed song and plays it as it was; its log says which");
+}
+
 // On the thread that loads
 static int on_chart(rc_chart *c, void *user) {
   (void)user;
@@ -322,13 +383,13 @@ static int on_chart(rc_chart *c, void *user) {
   snprintf(path, sizeof path, "%s/edits/%s.edit", g_dir, name);
   FILE *f = fopen(path, "r");
   SAY("chart %s is loaded%s\n", c->name, f ? ", with changes" : "");
-  if (!f) return 0;
+  if (!f) { changed(name, 0, 0); return 0; }
+  const uint64_t before = looks(c);
   int n = assistant_edit(c, f, why, sizeof why);
   fclose(f);
   if (n < 0) SAY("%s is not changed: %s\n", c->name, why);
   else SAY("%s: %d changes\n", c->name, n);
-  snprintf(path, sizeof path, "%s/edits/%s.done", g_dir, name);
-  if ((f = fopen(path, "w"))) fprintf(f, "%ld %d %s\n", (long)time(NULL), n, why), fclose(f);
+  keep_done(name, n, n > 0 ? "read" : why), changed(name, before, n > 0 ? n : 0);
   return n > 0;  // (all or nothing: 0 leaves the chart as it was)
 }
 
@@ -410,7 +471,8 @@ static pthread_cond_t g_answered = PTHREAD_COND_INITIALIZER;
 static char g_ask[400], g_answer[4000];
 static int g_asked;  // 1 asked, 2 answered
 static float g_from, g_to;
-static int g_listener;  // it has listened, so it is there
+static int g_listener;     // it has said that it is there
+static double g_pressed;   // when it was last told of the talk key, until it answers
 
 // What the player does with a song (rc_game.h). By name, so the mod loads in a build without these too
 static const char *const CONTROL[] = {"pause", "resume", "leave", "play", "front", NULL};
@@ -488,9 +550,10 @@ static void talk(void) {  // the talk key: the listener is started by the first 
   snprintf(start, sizeof start, "%s/assistant/start.sh", rc_mods_home());
   if (access(start, X_OK)) snprintf(start, sizeof start, "%s/../assistant/start.sh", rc_mods_home());  // Learn & Play's home is in the Mac edition's
   if (access(start, X_OK)) { coach_say("Talking needs its listener\tInstall it from Re-ARMed Mods", 6); return; }
-  snprintf(name, sizeof name, "rearmed-mods.assistant.talk.%d", (int)getpid());
+  snprintf(name, sizeof name, "user.uid.%d.rearmed-mods.assistant.talk.%d", (int)getuid(), (int)getpid());  // (this account's alone)
   static pid_t opener;
-  if (started > 0 && (rsm_now() - started < 3 || g_listener)) { notify_post(name); return; }
+  if (g_listener) { notify_post(name); if (!g_pressed) g_pressed = rsm_now(); return; }
+  if (started > 0 && rsm_now() - started < 3) return;  // it is on its way, and listens as it comes
   if (opener) waitpid(opener, NULL, WNOHANG);
   started = rsm_now();
   const char *mic = rsm_get("Mod Settings", "AssistantMicrophone"), *language = rsm_get("Mod Settings", "AssistantLanguage");
@@ -501,12 +564,19 @@ static void talk(void) {  // the talk key: the listener is started by the first 
 }
 static void talk_over(void) {
   char name[80];
-  snprintf(name, sizeof name, "rearmed-mods.assistant.off.%d", (int)getpid());
-  notify_post(name), g_listener = 0;
+  snprintf(name, sizeof name, "user.uid.%d.rearmed-mods.assistant.off.%d", (int)getuid(), (int)getpid());
+  notify_post(name), g_listener = 0, g_pressed = 0;
+}
+static void talk_tick(void) {  // a press it doesn't answer: it has ended
+  if (!g_pressed || rsm_now() - g_pressed < 2.5) return;
+  g_listener = 0, g_pressed = 0;
+  SAY("the listener doesn't answer\n");
+  coach_say("The listener had stopped\tPress the key again", 5);
 }
 #else
 static void talk(void) { coach_say("Talking works on the Mac only for now", 5); }
 static void talk_over(void) {}
+static void talk_tick(void) {}
 #endif
 
 static void answer(const char *ask, char *out, size_t n) {
@@ -514,16 +584,17 @@ static void answer(const char *ask, char *out, size_t n) {
   if (!assistant_on()) { snprintf(out, n, "{\"ok\":false,\"off\":true,\"error\":\"Song Assistant is switched off in Re-ARMed Mods\"}"); return; }
   int at = 0, done = 0, r = control(ask);
   if (r != -3) ;
-  else if (r = -2, sscanf(ask, "loop %f %f", &a, &b) == 2) { if (!(r = rc_play_loop(a, b))) g_from = a, g_to = b; }
-  else if (!strncmp(ask, "loop off", 8)) r = rc_play_loop(0, 0), g_from = g_to = 0;
+  else if (r = -2, sscanf(ask, "loop %f %f", &a, &b) == 2) r = assistant_loop(a, b);
+  else if (!strncmp(ask, "loop off", 8)) r = assistant_loop(0, 0);
   else if (sscanf(ask, "seek %f", &a) == 1) r = rc_game_seek(a);
-  else if (sscanf(ask, "speed %f", &a) == 1) r = rc_play_speed(a);
+  else if (sscanf(ask, "speed %f", &a) == 1) { if (!(r = rc_play_speed(a))) coach_speed(a); }
   else if (!strncmp(ask, "coach ", 6)) r = coach_command(ask + 6);
   else if (!strncmp(ask, "press ", 6)) r = press(ask + 6);
   else if (developer() && sscanf(ask, "key %d %d", &at, &done) == 2) rsm_send_key(at, (uint16_t)done), done = 0, r = 0;
   else if (sscanf(ask, "say %f %n", &a, &at) == 1 && at && ask[at]) coach_say(ask + at, a), r = 0;
   else if (!strncmp(ask, "notes", 5)) coach_notes(), r = 0;
-  else if (!strncmp(ask, "listening", 9)) g_listener = 1, coach_say("Listening ...", 8), r = 0;
+  else if (!strncmp(ask, "here", 4)) g_listener = 1, g_pressed = 0, r = 0;
+  else if (!strncmp(ask, "listening", 9)) g_listener = 1, g_pressed = 0, coach_say("Listening ...", 8), r = 0;
   else if (!strncmp(ask, "hearing ", 8)) done = spoken(ask + 8, 0), r = 0;
   else if (!strncmp(ask, "heard ", 6)) done = spoken(ask + 6, 1), r = 0;
   else if (!strncmp(ask, "asks", 4)) g_listened = rsm_now(), r = 0;
@@ -555,7 +626,12 @@ static void answer(const char *ask, char *out, size_t n) {
 }
 static void on_frame(const rc_game_event *e, void *user) {
   (void)user;
-  if (e->kind == RC_GAME_SONG_END) g_from = g_to = 0;
+  static const char *seen;
+  if (e->kind == RC_GAME_SONG_END) g_from = g_to = 0, seen = NULL;
+  if (e->kind == RC_GAME_FRAME && e->time >= 0 && !seen && g_on) {
+    const rc_chart *c = rc_chart_of(0);
+    if (c) seen = c->name, see_whether_taken(c);
+  }
   pthread_mutex_lock(&g_lock);
   if (g_asked == 1) answer(g_ask, g_answer, sizeof g_answer), g_asked = 2, pthread_cond_signal(&g_answered);
   pthread_mutex_unlock(&g_lock);
@@ -565,7 +641,11 @@ static void *serve(void *arg) {
   int l = (int)(intptr_t)arg;
   for (;;) {
     int s = accept(l, NULL, NULL);
-    if (s < 0) { if (errno == EINTR) continue; return NULL; }
+    if (s < 0) {
+      if (errno == EBADF || errno == EINVAL) return NULL;
+      if (errno != EINTR) usleep(200000);  // (no file to be had just now)
+      continue;
+    }
 #ifdef SO_NOSIGPIPE
     setsockopt(s, SOL_SOCKET, SO_NOSIGPIPE, &(int){1}, sizeof(int));
 #endif
@@ -579,6 +659,8 @@ static void *serve(void *arg) {
     }
     line[n] = 0;
     line[strcspn(line, "\r\n")] = 0;
+    struct pollfd gone = {.fd = s};
+    if (poll(&gone, 1, 0) > 0 && gone.revents & POLLHUP) { close(s); continue; }  // it waited in line for longer than it was waited for
     struct timespec until;
     clock_gettime(CLOCK_REALTIME, &until);
     until.tv_sec += 3;
@@ -601,9 +683,8 @@ static void open_socket(void) {
   if ((size_t)snprintf(a.sun_path, sizeof a.sun_path, "%s/assistant.sock", rc_mods_home()) >= sizeof a.sun_path) { SAY("the home's path is too long for a socket\n"); return; }
   int l = socket(AF_UNIX, SOCK_STREAM, 0);
   unlink(a.sun_path);
-  mode_t was = umask(0177);
-  int bad = l < 0 || bind(l, (struct sockaddr *)&a, sizeof a) || listen(l, 4);
-  umask(was);
+  // this account's alone, before it takes anyone (umask would be for the game's other threads as well)
+  int bad = l < 0 || bind(l, (struct sockaddr *)&a, sizeof a) || chmod(a.sun_path, 0600) || listen(l, 4);
   pthread_t t;
   if (bad || pthread_create(&t, NULL, serve, (void *)(intptr_t)l)) { SAY("no socket: %s\n", strerror(errno)); if (l >= 0) close(l); return; }
   pthread_detach(t);
@@ -611,7 +692,6 @@ static void open_socket(void) {
 }
 
 static int g_ready, g_opened;
-static _Atomic int g_on;
 int assistant_on(void) { return g_on; }
 
 // What the song says of an arrangement (its tones and their gear, its tuning, the song's name), as it is in its archive. On the
@@ -670,7 +750,7 @@ static void tick(void) {
     SAY("switched off\n");
   }
   g_on = on;
-  if (on) keep_harmony();
+  if (on) keep_harmony(), talk_tick();
 }
 static void key(const rsm_key_event *e) {
   if (e->down || !g_on || e->keycode != rsm_key("AssistantTalkKey") || !rsm_menu_in(RSM_SONG_MODES)) return;

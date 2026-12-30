@@ -14,6 +14,10 @@ const rc_chart *rc_chart_of(int p) { (void)p; return &chart; }
 int rc_play_speed(float p) { speed = p; return 0; }
 float rc_play_speed_now(void) { return speed; }
 int coach_busy(void) { return busy; }
+static double again_from = -1;
+static float told_speed;
+double coach_from(void) { return again_from; }
+void coach_speed(float v) { told_speed = v; }
 int coach_command(const char *w) { (void)w; busy = 0; return 0; }
 int assistant_control(const char *w) { paused = !strcmp(w, "pause"); return 0; }
 int assistant_loop(double a, double b) { from_ = a, to_ = b; return 0; }
@@ -77,6 +81,11 @@ int main(void) {
   if (!talk_do("stop", said, sizeof said) || paused || to_ > 0 || speed != 100) bad++, puts("FAILED stop in a loop");
   start(65), to_ = 70, from_ = 48.5;
   if (!talk_do("again", said, sizeof said) || !near_(sought, 48.5)) bad++, puts("FAILED again in a loop");
+  start(65), again_from = 40, busy = 1;
+  if (!talk_do("again", said, sizeof said) || !near_(sought, 40)) bad++, puts("FAILED again in the coach's passage");
+  again_from = -1;
+  CHECK("slower", 50, told_speed == 70);
+  CHECK("loop the last chorus", 60, near_(from_, 128.5) && near_(to_, 150));
   start(48.6), g_aim = 50;  // just after a jump to the section at 50
   if (!talk_do("loop this", said, sizeof said) || !near_(from_, 48.5)) bad++, printf("FAILED loop this after a jump: %g\n", from_);
   g_aim = 0;

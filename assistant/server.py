@@ -7,6 +7,7 @@ import sys
 import textwrap
 import time
 
+sys.dont_write_bytecode = True  # (the settings app has these files too, signed as they are)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import check  # noqa: E402
 import developer  # noqa: E402
@@ -126,6 +127,8 @@ def list_changes(a):
             when, n, why = f.read().split(" ", 2)
         if os.path.getmtime(done) < os.path.getmtime(kept):
             out += "\nThe game hasn't loaded the song since they were made. " + AGAIN
+        elif int(n) > 0 and why.startswith("read"):
+            out += "\nThe game has read them. Whether it took them shows once the song has begun."
         elif int(n) < 0:
             out += "\nThe game refused them: %s" % why.strip()
         else:
@@ -351,8 +354,13 @@ def with_the_song(c, parts):
     if os.path.exists(amounts):
         os.unlink(amounts)
     s = songs.ask_game("state")
-    now = s and s.get("ok") and s.get("playing") and s.get("arrangement") == c.name and songs.ask_game("coach grow")
-    return "It is on now." if now and now.get("ok") else "It starts with the song."
+    if not (s and s.get("ok") and s.get("playing") and s.get("arrangement") == c.name):
+        return "It starts with the song."
+    now = songs.ask_game("coach grow")
+    if now and now.get("ok"):
+        return "It is on now."
+    why = (now or {}).get("coach", {}).get("why") or (now or {}).get("error")
+    return "It couldn't begin in this play%s. It starts when the song is started again." % (": " + why if why else "")
 
 
 ALTERED = "While this is on the song counts as altered, so the game saves no progress in it."

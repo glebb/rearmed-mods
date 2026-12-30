@@ -37,7 +37,7 @@ typedef struct { float t, rank; int prev; } plan_note;
 
 static struct {  // the game's thread alone
   int mode, nparts, nnotes, nbars, pass, poor, judged;
-  float lead, speed, floor, target;
+  float lead, speed, floor, target, most;  // most: the player's own speed for a song with a plan
   part parts[PARTS];
   plan_note notes[NOTES];
   struct { float t; int number, misses, n; } bars[BARS];
@@ -104,6 +104,16 @@ void coach_say(const char *text, double seconds) {
 }
 void coach_notes(void) { g_notes_old = 1; }
 int coach_busy(void) { return g.mode != OFF; }
+double coach_from(void) { return g.mode == LOOP ? fmaxf(0, g.parts[0].from - g.lead) : -1; }
+static int part_at(float t);
+void coach_speed(float v) {
+  if (g.mode == OFF) return;
+  g.speed = v;
+  const int k = g.mode == GROW ? part_at(g_time) : -1;
+  if (g.mode == LOOP) g.floor = fminf(g.floor, v), g.target = fmaxf(g.target, v);
+  else if (k >= 0 && g.parts[k].slow) g.parts[k].speed = v;
+  else g.most = v;
+}
 static void load_notes(const rc_chart *c) {
   char path[1300], line[300], name[200];
   g_nnotes = 0, g_notes_old = 0;
@@ -353,7 +363,7 @@ static void loop_pass(void) {
 }
 // The song's speed in a plan to grow, eased a step at a time: down before a hard section, up again after it
 static void ease(float now, int free) {
-  float want = 100;
+  float want = g.most > 0 ? g.most : 100;
   for (int k = 0; k < g.nparts && free; k++) {
     const part *p = &g.parts[k];
     if (p->speed < 100 && now >= p->from - 1.5f - (100 - p->speed) / 5 * (float)EASE && now < p->to + 0.1f) want = fminf(want, p->speed);

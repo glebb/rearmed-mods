@@ -56,15 +56,15 @@ class Case(unittest.TestCase):
         self.put("charts/%s.json" % c["name"], c)
         return songs.find_chart(c["name"])
 
-    def run_of(self, name, days_ago, rates, now=None):
+    def run_of(self, name, days_ago, rates, now=None, notes=128, altered=0, speed=100):
         """A whole play, `days_ago`; rates: the share hit in each of the four sections."""
         when = (now or time.time()) - days_ago * DAY
-        lines = [{"k": "start", "format": 1, "when": int(when), "song": name.split("_")[0], "menu": ""}, {"k": "arrangement", "t": 0, "name": name, "altered": 0}]
-        for k in range(128):
+        lines = [{"k": "start", "format": 1, "when": int(when), "song": name.split("_")[0], "menu": ""}, {"k": "arrangement", "t": 0, "name": name, "altered": altered}]
+        for k in range(notes):
             share = rates[k // 32]
             hit = int((k % 32 + 1) * share) > int((k % 32) * share)
             t = 1 + 0.5 * k
-            lines.append({"k": "n", "t": t, "p": t, "hit": int(hit), "counted": 1, "s": 3, "f": 5 + k % 3, "m": 0, "level": 1, "most": 1, "speed": 100, "frets": [], "chord": ""})
+            lines.append({"k": "n", "t": t, "p": t, "hit": int(hit), "counted": 1, "s": 3, "f": 5 + k % 3, "m": 0, "level": 1, "most": 1, "speed": speed, "frets": [], "chord": ""})
         lines.append({"k": "end", "t": 66, "finished": 1})
         self.put("runs/%s-%s.jsonl" % (time.strftime("%Y%m%d-%H%M%S", time.localtime(when)), name), "\n".join(map(json.dumps, lines)) + "\n")
         path = os.path.join(self.data, "runs/%s-%s.jsonl" % (time.strftime("%Y%m%d-%H%M%S", time.localtime(when)), name))
@@ -170,6 +170,23 @@ class Plan(Case):
         self.assertEqual([p.name for p in plan.due(places, now)], [])
         self.assertEqual([(p.chart.name, p.name) for p in plan.due(places, now + 3 * DAY)], [("testsong_lead", "chorus")])
 
+    def test_a_short_last_run(self):
+        self.song(), self.song(name="other_lead")
+        self.run_of("testsong_lead", 1, (1, 1, 1, 1))
+        self.run_of("other_lead", 0, (1, 1, 1, 1), notes=6)
+        self.assertEqual(sum(r[0] for r in plan.make(20)), 20)
+
+    def test_a_slow_loop_is_no_mastery(self):
+        self.song()
+        self.run_of("testsong_lead", 2, (1, 1, 0.4, 1))
+        self.run_of("testsong_lead", 1, (1, 1, 1, 1), altered=1, speed=50)
+        self.assertEqual([p.name for p in plan.weak(plan.gather()[0], time.time())], ["solo"])
+
+    def test_days_are_the_players(self):
+        at = lambda *x: time.mktime(x + (0, 0, 0, 0, -1))
+        self.assertEqual(plan.ago(at(2026, 12, 30, 0), at(2026, 12, 30, 23)), "today")
+        self.assertEqual(plan.ago(at(2026, 12, 29, 23), at(2026, 12, 30, 1)), "yesterday")
+
     def test_history(self):
         self.plays()
         text = plan.history(4)
@@ -191,6 +208,60 @@ class Key(Case):
         self.put("asks.jsonl", json.dumps({"when": int(time.time()) - 9000, "song": "", "text": "old"}) + "\n" + json.dumps({"when": int(time.time()), "song": "", "text": "why"}) + "\n{\"half")
         self.assertEqual([q["text"] for q in songs.new_asks()], ["why"])
         self.assertEqual(songs.new_asks(), [])
+
+
+class Edits(Case):
+    def lines(self, c, *changes):
+        text, _ = songs.compile_edit(c, list(changes))
+        for line in text.splitlines():
+            if line[0] in "pH":
+                a, b = map(float, line.split()[1:3] if line[0] == "p" else line.split()[2:4])
+                self.assertGreater(b, a, line)
+        return text.splitlines()
+
+    def write(self, *part, **more):
+        return dict({"op": "write", "bars": "1-2", "part": [dict(zip(("bar", "beat", "string", "fret"), p)) for p in part]}, **more)
+
+    def test_notes_far_apart_at_once(self):
+        c = self.song()
+        self.lines(c, self.write((1, 1, 6, 2), (1, 1, 2, 9)))
+        places = [line for line in self.lines(c, self.write((1, 1, 6, 1), (1, 3, 6, 7), (1, 3, 2, 14))) if line[0] == "p"]
+        self.assertEqual([p.split()[3:] for p in places], [["1", "4"], ["7", "8"]])
+
+    def test_what_cannot_be_together(self):
+        c = self.song()
+        for part in ([{"bar": 1, "beat": 1, "chord": "Am"}, {"bar": 1, "beat": 1, "chord": "C"}], [{"bar": 1, "beat": 1, "string": 1, "fret": 3}, {"bar": 1, "beat": 1, "string": 1, "fret": 5}]):
+            with self.assertRaises(songs.Trouble):
+                self.lines(c, {"op": "write", "bars": "1-2", "part": part})
+
+    def test_places_written_twice(self):
+        c, add = self.song(), {"op": "add_notes", "notes": [{"time": 3.0, "string": 3, "fret": 12}]}
+        self.lines(c, add, self.write((1, 1, 6, 1)))
+        with self.assertRaises(songs.Trouble):
+            self.lines(c, self.write((1, 1, 6, 1)), add, self.write((1, 2, 6, 1)))
+
+    def test_capo(self):
+        c = self.song(capo=2)
+        w = songs.Writer(c)
+        w.chord("G")
+        frets = [int(x) for x in w.shapes[0].split()[1:7]]
+        self.assertFalse([f for f in frets if 0 < f <= 2])
+        self.assertEqual({songs.NAMES[c.pitch(s, f) % 12] for s, f in enumerate(frets) if f >= 0}, {"G", "B", "D"})
+        self.assertIn("E standard (E A D G B E), capo 2", songs.tuning_text(c))
+        self.assertIn("string 6: E2, as it is", sound.tuning(c))
+        self.assertIn("string 6: E2, as it is", sound.tuning(c, self.song(name="plain_lead")))
+        bass = self.song(name="low_bass", capo=2)
+        text = self.lines(bass, {"op": "strum", "bars": "1-2", "chords": [{"bar": 1, "chord": "G"}]})
+        n = next(line for line in text if line[0] == "n").split()
+        self.assertEqual(songs.NAMES[bass.pitch(int(n[3]), int(n[4])) % 12], "G")
+
+    def test_names_and_strings(self):
+        self.assertFalse(self.song(name="allaboutthatbass_lead").bass)
+        self.assertTrue(self.song(name="testsong_bass2").bass)
+        c = chart("seven_lead")
+        c["levels"][1][5][3] = 6
+        with self.assertRaises(songs.Trouble):
+            self.song(**c)
 
 
 class Server(Case):

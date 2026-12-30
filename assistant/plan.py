@@ -1,5 +1,6 @@
 """What to practise, from everything that was played: the places that go badly in every song, how each has gone over the
 days, and a plan for the minutes there are."""
+import datetime
 import json
 import os
 import time
@@ -12,7 +13,7 @@ ENOUGH = 8  # notes of a section in a run, to say something of it
 
 
 class Place:
-    """A section of an arrangement: its tries, the oldest first, as (when, share hit, notes, share of the levels shown, speed)."""
+    """A section of an arrangement: its tries, the oldest first, as (when, share hit, notes, share of the levels shown)."""
 
     def __init__(self, chart, name):
         self.chart, self.name, self.tries = chart, name, []
@@ -56,22 +57,27 @@ def gather(only=None, most=400):
         if not chart:
             continue
         kept.append(run)
-        rows = defaultdict(list)
+        rows, whole_ = defaultdict(list), defaultdict(int)
+        for n in chart.full:
+            s = chart.section_at(n.t)
+            if s:
+                whole_[chart.section_label(s)] += 1
         for n in run.notes:
             s = chart.section_at(n["t"])
             if s:
                 rows[chart.section_label(s)].append(n)
         for name, ns in rows.items():
-            if len(ns) < ENOUGH:
+            # (slowed down, or thinned by the coach: a loop that goes well says nothing of the song as it is)
+            if len(ns) < ENOUGH or (run.altered and (min(n["speed"] for n in ns) < 95 or len(ns) < 0.6 * whole_[name])):
                 continue
             p = places.setdefault((chart.name, name), Place(chart, name))
             levels = [n["level"] / n["most"] for n in ns if n["most"] > 0]
-            p.tries.append((run.when, sum(n["hit"] for n in ns) / len(ns), len(ns), sum(levels) / len(levels) if levels else 1, min(n["speed"] for n in ns)))
+            p.tries.append((run.when, sum(n["hit"] for n in ns) / len(ns), len(ns), sum(levels) / len(levels) if levels else 1))
     return places, kept
 
 
 def ago(when, now):
-    days = int(now // DAY - when // DAY)
+    days = (datetime.date.fromtimestamp(now) - datetime.date.fromtimestamp(when)).days
     return "today" if days <= 0 else "yesterday" if days == 1 else "%d days ago" % days
 
 
@@ -133,11 +139,11 @@ def make(minutes, only=None, now=None):
     now = now or time.time()
     places, runs = gather(only)
     if not places:
-        raise songs.Trouble("Nothing%s has been recorded yet, so there is nothing to plan from. Play a song or two with Song Assistant on first." % (" of that" if only else ""))
+        raise songs.Trouble("Nothing%s has been recorded yet, so there is nothing to plan from. Play a song or two with Song Assistant on first, at full speed and unchanged." % (" of that" if only else ""))
     work, again, full = weak(places, now), due(places, now), whole(runs)
     left, plan = minutes, []
-    last = max(runs, key=lambda r: r.when).arrangement
-    lead = work[0].chart if work else places[max(places, key=lambda k: places[k].when)].chart
+    latest = max(places.values(), key=lambda p: p.when).chart
+    last, lead = latest.name, work[0].chart if work else latest
     # the fewest changes of the tuning: what is in the first one's tuning before the rest
     same = lambda c: (c.nstrings, tuple(c.tuning), c.capo) == (lead.nstrings, tuple(lead.tuning), lead.capo)
     good = [(rate, name) for name, (rate, _) in full.items() if rate >= 0.85]
@@ -154,8 +160,7 @@ def make(minutes, only=None, now=None):
         left -= warm
     end = 0
     if minutes >= 15:
-        target = work[0].chart if work else charts.get(last)
-        length = max(1, round(target.length / 60 + 0.5)) if target else 5
+        length = max(1, round(lead.length / 60 + 0.5))
         end = min(length, max(4, minutes // 4))
         left -= end
     review = 3 if again and left >= 9 else 0
@@ -230,13 +235,13 @@ def history(days=14, only=None, now=None):
     spots = weak(places, now)[:6]
     if spots:
         out += ["The weakest places now, over all songs:"] + ["- %s of %s (%s): %s" % (p.name, p.chart.name, bars(p), told(p, now)) for p in spots]
-    try:
-        for h in songs.homes():
+    for h in songs.homes():
+        try:
             with open(os.path.join(songs.data(h), "practice.json")) as f:
                 k = json.load(f)
             done = [r for r in runs if r.when >= k["when"]]
             out.append("The last plan was made %s, for %d minutes. Played since: %s." % (ago(k["when"], now), k["minutes"], ", ".join(dict.fromkeys(r.arrangement for r in done)) or "nothing yet"))
             break
-    except (OSError, ValueError, KeyError):
-        pass
+        except (OSError, ValueError, KeyError):
+            continue
     return "\n".join(out)
