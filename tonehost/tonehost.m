@@ -126,6 +126,18 @@ static AudioObjectID find_device(NSString *name) {
   return 0;
 }
 
+// The Mac's own microphone: through an amp's sound and out of the speakers it feeds back. A guitar in the headphone jack
+// is built in as well, and has another source
+static BOOL is_mac_microphone(AudioObjectID dev) {
+  AudioObjectPropertyAddress a = {kAudioDevicePropertyTransportType, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain};
+  UInt32 transport = 0, source = 0, size = sizeof transport;
+  if (AudioObjectGetPropertyData(dev, &a, 0, NULL, &size, &transport) || transport != kAudioDeviceTransportTypeBuiltIn) return NO;
+  a.mSelector = kAudioDevicePropertyDataSource;
+  a.mScope = kAudioObjectPropertyScopeInput;
+  size = sizeof source;
+  return !AudioObjectGetPropertyData(dev, &a, 0, NULL, &size, &source) && source == 'imic';
+}
+
 static AudioObjectID default_output(void) {
   AudioObjectPropertyAddress a = {kAudioHardwarePropertyDefaultOutputDevice, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain};
   AudioObjectID id = 0;
@@ -1406,20 +1418,23 @@ int main(int argc, char **argv) { @autoreleasepool {
     if (![json writeToFile:stamp atomically:YES]) { say("can't write %s", stamp.UTF8String); return 1; }
   }
   if (check) { say("set up: %lu templates", (unsigned long)[c[@"templates"] count]); return 0; }
-  // The chosen interface, or with it unplugged the first of "setups" that is connected: every interface played before
+  // The chosen interface, or with it unplugged the first of "setups" that is connected: every interface played before,
+  // but the Mac's microphone, which plays only when it is the one chosen
   BOOL (^connected)(NSDictionary *) = ^BOOL(NSDictionary *s) {
     NSString *out = s[@"output"][@"device"];
     return find_device(s[@"input"][@"device"]) && (!out || find_device(out));
   };
   if (!connected(c))
     for (NSDictionary *s in c[@"setups"]) {
-      if (!connected(s)) continue;
+      if (!connected(s) || is_mac_microphone(find_device(s[@"input"][@"device"]))) continue;
       NSMutableDictionary *m = [c mutableCopy];
       m[@"input"] = s[@"input"];
       m[@"output"] = s[@"output"];  // none: the system's output
       c = m;
       break;
     }
+  // Before the FIFO is made: the mod would take it for a host, and silence the game's guitar
+  if (!connected(c)) { say("no interface: %s isn't connected, nor another played before", [c[@"input"][@"device"] description].UTF8String); return 1; }
   say("interface: %s", [c[@"input"][@"device"] description].UTF8String);
   g_plugin = plugin_of(c);
   if (edit) g_plugin = (AudioComponentDescription){fourcc(@(argv[4])), fourcc(@(argv[5])), fourcc(@(argv[6])), 0, 0};

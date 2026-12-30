@@ -1,7 +1,8 @@
 import Foundation
 
 // rs-tonehost's interface in its config.json (tonehost/README.md): "input" and "output" are the one chosen, and
-// "setups" keeps every one chosen before, which the host falls back to when the chosen one is unplugged
+// "setups" keeps every one chosen before, which the host falls back to when the chosen one is unplugged (never to the
+// Mac's own microphone)
 struct ToneHostSetup: Equatable {
     var device: String
     var channel = 1  // from 1 here, from 0 in the file

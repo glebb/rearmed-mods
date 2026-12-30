@@ -148,7 +148,9 @@ and `map` in itself and no `profile` plays as before. Here they are together:
   such as Loopback adds a hop. `buffer` can go below the 128 the game's input works in: the game collects what comes,
   from RS Re-ARMed 1.9.0, and the host sets its size again if something changes it.
 - For more than one interface, `"setups": [{"input": {…}, "output": {…}}, …]`: when the host starts with the devices of
-  `input` and `output` not connected, the first of these that is connected takes their place. Re-ARMed Mods' Tone Host
+  `input` and `output` not connected, the first of these that is connected takes their place. The Mac's own microphone
+  never does, as it would feed back: it plays only as the `input` chosen. With none connected the host ends, `host.log`
+  says so, and the game keeps its tones. Re-ARMed Mods' Tone Host
   settings choose the plug-in and the interface, its channel, gain and output, and keep each interface played in this list.
 - `gate` works on the input after `gain_db`, ahead of the plug-in; leave it out for none. It learns the guitar's noise,
   the quietest 100 ms lately, rising only for a level that holds steady, so a note ringing out doesn't take the gate up
