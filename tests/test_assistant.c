@@ -35,8 +35,17 @@ int rc_play_speed(float p) { (void)p; return 0; }
 float rc_play_speed_now(void) { return 100; }
 int rc_player_follow(void) { return 0; }
 int rc_player_get(int k, rc_player *p) { (void)k, (void)p; return 0; }
-int rs_overlay_draw_text(rs_overlay_frame *f, const char *t, float x, float y, float s, int a, uint32_t c) { (void)f, (void)t, (void)x, (void)y, (void)s, (void)a, (void)c; return 0; }
-int rs_overlay_register(rs_overlay_fn f, void *u) { (void)f, (void)u; return 0; }
+static rs_overlay_fn draw;
+static struct { char text[260]; float left, right, top, bottom; } drawn[8];
+static int ndrawn;
+int rs_overlay_text_size(rs_overlay_frame *f, const char *t, float s, float *w, float *h) { (void)f; *w = 0.55f * s * (float)strlen(t), *h = 1.2f * s; return 0; }
+int rs_overlay_draw_text(rs_overlay_frame *f, const char *t, float x, float y, float s, int a, uint32_t c) {
+  float w, h;
+  (void)a, (void)c, rs_overlay_text_size(f, t, s, &w, &h);
+  if (ndrawn < 8) snprintf(drawn[ndrawn].text, sizeof drawn->text, "%s", t), drawn[ndrawn].left = x - w, drawn[ndrawn].right = x, drawn[ndrawn].top = y, drawn[ndrawn++].bottom = y + s;
+  return 0;
+}
+int rs_overlay_register(rs_overlay_fn f, void *u) { (void)u, draw = f; return 0; }
 double rsm_now(void) { return now; }
 int rsm_on(const char *k) { (void)k; return 1; }
 const char *rsm_get(const char *a, const char *b) { (void)a; return b; }
@@ -87,6 +96,20 @@ int main(int argc, char **argv) {
   char out[120];
   memset(out, 'Z', sizeof out), answer("state", out, 100);
   CHECK(memchr(out, 0, 100) && strstr(out, "too long") && out[100] == 'Z');
+  // what is written on the screen: one line, clear of the phrases' bar, the lyrics and the tone the game switches to
+  static const char *const said[] = {"75%. Again.\tMind bar 92.", "bridge: 100%. A little faster next time.",
+    "A reminder of the player's own that goes on and on, as long as one can be, right across a screen that has no room for the half of it, and then some"};
+  CHECK(!coach_init() && draw);
+  for (int k = 0; k < 6; k++) {
+    rs_overlay_frame frame = {.width = k & 1 ? 1680 : 2560, .height = k & 1 ? 1180 : 1440};
+    coach_say(said[k / 2], 60), ndrawn = 0, draw(&frame, NULL);
+    CHECK(ndrawn == (k < 2 ? 2 : 1));
+    for (int i = 0; i < ndrawn; i++) {
+      CHECK(drawn[i].top >= 0.125f * (float)frame.height && drawn[i].bottom <= 0.17f * (float)frame.height);
+      CHECK(drawn[i].left >= 0 && drawn[i].right <= (float)frame.width);
+      CHECK(!i || drawn[i].right < drawn[i - 1].left);
+    }
+  }
   // what was said isn't in the log
   char path[340], log[2000] = "";
   snprintf(path, sizeof path, "%s/log", argv[1]);

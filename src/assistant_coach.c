@@ -89,13 +89,28 @@ static void on_draw(rs_overlay_frame *f, void *user) {
   memcpy(status, g_status, sizeof status), memcpy(message, g_message, sizeof message);
   if (clock_now() > g_until) message[0] = 0;
   pthread_mutex_unlock(&g_text_lock);
-  // at the right, under the phrases' bar: the lyrics are at the left
-  const float x = (float)f->width * 0.985f, y = (float)f->height * 0.15f, size = (float)f->height / 34;
-  if (*status) rs_overlay_draw_text(f, status, x, y, size, RS_OVERLAY_RIGHT, 0xd8e4f0ff);
+  // One line, right to left, in what the game leaves free: the phrases' bar ends 0.125 of the height down, and the
+  // lyrics (left) and the tone it switches to (right) start at 0.17
+  const float high = (float)f->height, right = (float)f->width * 0.985f, room = (float)f->width * 0.97f;
   char *advice = strchr(message, '\n');
   if (advice) *advice++ = 0;
-  if (*message) rs_overlay_draw_text(f, message, x, y + size * 1.5f, size * 1.35f, RS_OVERLAY_RIGHT, 0xffd34dff);
-  if (advice) rs_overlay_draw_text(f, advice, x, y + size * 3.2f, size * 1.1f, RS_OVERLAY_RIGHT, 0xffffffff);
+  struct { const char *text; float size, w; uint32_t rgba; } t[] = {
+    {status, high / 34, 0, 0xd8e4f0ff}, {advice, high / 34, 0, 0xffffffff}, {message, high / 30, 0, 0xffd34dff}};
+  float wide = 0, shrink = 1, x = right;
+  for (int i = 0; i < 3; i++) {
+    float h;
+    if (!t[i].text || !*t[i].text || rs_overlay_text_size(f, t[i].text, t[i].size, &t[i].w, &h)) t[i].text = NULL;
+    else wide += t[i].w + (wide > 0 ? high / 34 : 0);
+  }
+  // a long message goes first: without the status, then smaller
+  if (wide > room && t[2].text && t[0].text) wide -= t[0].w + high / 34, t[0].text = NULL;
+  if (wide > room) shrink = room / wide;
+  for (int i = 0; i < 3; i++) {
+    if (!t[i].text) continue;
+    const float size = t[i].size * shrink;
+    rs_overlay_draw_text(f, t[i].text, x, high * 0.165f - size, size, RS_OVERLAY_RIGHT, t[i].rgba);
+    x -= (t[i].w + high / 34) * shrink;
+  }
 }
 
 void coach_say(const char *text, double seconds) {

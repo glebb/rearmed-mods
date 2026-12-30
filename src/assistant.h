@@ -19,7 +19,7 @@
   X(rc_chart_note_bend) X(rc_chart_note_init) X(rc_chart_note_remove) X(rc_chart_of) X(rc_chart_on_load)               \
   X(rc_chart_remove) X(rc_game_get) X(rc_game_on) X(rc_game_seek) X(rc_mod_dir) X(rc_mods_home) X(rc_note_on_spawn)    \
   X(rc_play_altered) X(rc_play_can_time) X(rc_play_loop) X(rc_play_on_level) X(rc_play_speed) X(rc_play_speed_now)     \
-  X(rc_player_follow) X(rc_player_get) X(rs_overlay_draw_text) X(rs_overlay_register)
+  X(rc_player_follow) X(rc_player_get) X(rs_overlay_draw_text) X(rs_overlay_register) X(rs_overlay_text_size)
 #ifndef ASSISTANT_LINKED  // (the tests link these calls)
 #define X(name) __typeof__(name) *name##_;
 typedef struct { ASSISTANT_CALLS(X) } assistant_calls;
@@ -52,6 +52,7 @@ extern assistant_calls assistant_rc;
 #define rc_player_get assistant_rc.rc_player_get_
 #define rs_overlay_draw_text assistant_rc.rs_overlay_draw_text_
 #define rs_overlay_register assistant_rc.rs_overlay_register_
+#define rs_overlay_text_size assistant_rc.rs_overlay_text_size_
 #endif
 
 int assistant_on(void);  // SongAssistant is on, as of the game's last frame; any thread
