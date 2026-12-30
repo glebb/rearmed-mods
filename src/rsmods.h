@@ -160,7 +160,8 @@ extern const rsm_mod rsm_mod_riff_repeater, rsm_mod_looping, rsm_mod_song_previe
     rsm_mod_fretboard, rsm_mod_camera, rsm_mod_colors, rsm_mod_tone_host, rsm_mod_sunlight, rsm_mod_nsp_timer,
     rsm_mod_secondary_monitor, rsm_mod_profile_backups, rsm_mod_extended_range, rsm_mod_game_note,
     rsm_mod_current_note, rsm_mod_nashville, rsm_mod_guitar_speak, rsm_mod_buggy_tones, rsm_mod_accuracy, rsm_mod_song_list_titles,
-    rsm_mod_song_lists, rsm_mod_cache, rsm_mod_song_stems, rsm_mod_discord, rsm_mod_pitch_shifter, rsm_mod_controller;
+    rsm_mod_song_lists, rsm_mod_cache, rsm_mod_song_stems, rsm_mod_discord, rsm_mod_pitch_shifter, rsm_mod_controller,
+    rsm_mod_assistant;
 
 // The guitar fader while ToneHost holds the game's own at 0: 1 and the value; otherwise 0 (mod_tone_host.c)
 int rsm_guitar_fader(float *value);
@@ -181,6 +182,10 @@ int rsm_song_tunings(const char *song_key, rsm_arrangement *out, int max);
 // is another for every load, and it; or 0 while none of this song has been loaded or it isn't known. Asking has
 // loaded songs read: ask every tick while wanted.
 int rsm_song_played(const char *song_key, rsm_arrangement *out);
+// The song's key and its chords through the song, as Nashville Numbers finds them (mod_nashville.c), as JSON in *json, to
+// free; or nothing while they are those of `had`, or aren't known yet. -> their number, for `had` the next time. Asking has
+// loaded songs read: ask every tick while wanted.
+unsigned rsm_song_harmony(const char *song_key, unsigned had, char **json);
 // The tone in play is a bass tone (bass gear in the RTPCs the game sets as the tone loads; mod_extended_range.c)
 int rsm_tone_bass(void);
 // Song Stems (mod_song_stems.c): the level of the part it takes out (0-100: 0 the song without it, 100 the song as it

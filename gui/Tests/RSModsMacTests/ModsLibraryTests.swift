@@ -128,6 +128,27 @@ final class ModsLibraryTests: XCTestCase {
         XCTAssertEqual(getxattr(macLibrary.path, "com.apple.quarantine", nil, 0, 0, 0), -1)
     }
 
+    func testSongAssistantsPartGoesWithTheLibrary() throws {
+        let part = root.appendingPathComponent("bundled-assistant", isDirectory: true)
+        let installed = root.appendingPathComponent("home/assistant", isDirectory: true)
+        try put(Data("server 1".utf8), at: part.appendingPathComponent("server.py"))
+        try put(Data("ears".utf8), at: part.appendingPathComponent("Song Assistant.app/Contents/MacOS/rs-listen"))
+        let l = ModsLibrary(bundled: try withStems().bundled, bundledStems: nil, bundledAssistant: part, gameIsRunning: { false })
+        l.install(gameFolder: game)
+        XCTAssertEqual(l.state, .installed(l.bundledVersion!))
+        XCTAssertTrue(fm.fileExists(atPath: installed.appendingPathComponent("Song Assistant.app/Contents/MacOS/rs-listen").path))
+        try put(Data("log".utf8), at: installed.appendingPathComponent("listen.log"))
+        l.refresh(gameFolder: game)
+        XCTAssertEqual(l.state, .installed(l.bundledVersion!), "a file of its own is no update")
+        try put(Data("server 2".utf8), at: part.appendingPathComponent("server.py"))
+        l.refresh(gameFolder: game)
+        XCTAssertEqual(l.state, .updateAvailable(l.bundledVersion!))
+        l.install(gameFolder: game)
+        XCTAssertEqual(try Data(contentsOf: installed.appendingPathComponent("server.py")), Data("server 2".utf8))
+        l.uninstall(gameFolder: game)
+        XCTAssertFalse(fm.fileExists(atPath: installed.path))
+    }
+
     func testTheStemsHelperGoesWithTheLibrary() throws {
         let l = try withStems()
         l.install(gameFolder: game)

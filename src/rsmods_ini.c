@@ -59,6 +59,8 @@ static const char DEFAULT_INI[] =
     "AllowAudioInBackground = off\n"
     "; The same in songs only: another app coming to the front doesn't pause the song\n"
     "PreventMidSongPause = off\n"
+    "; An AI assistant beside the game explains, coaches and changes the song when you ask (needs the RS Re-ARMed after 1.24.0)\n"
+    "SongAssistant = off\n"
     "; A tone change that never ends doesn't leave the game on the clean tone (needs RS Re-ARMed 1.11.0)\n"
     "FixBrokenTones = off\n"
     "; Riff Repeater: the slider's percent is the song speed (default: 68% plays at about 50%)\n"
@@ -221,6 +223,10 @@ static const char DEFAULT_INI[] =
     "; song: the song's chords throughout, from all its parts (riffs and solos too); charted: the chords the part\n"
     "; played has, while they ring\n"
     "NashvilleChords = song\n"
+    "; Song Assistant: the microphone you talk to, by a part of its name (empty: the Mac's own), and the language you talk\n"
+    "; (its own commands, like \"slower\", are in English)\n"
+    "AssistantMicrophone = \n"
+    "AssistantLanguage = en-US\n"
     "\n"
     "[Guitar Speak]\n"
     "; The MIDI note (0-96; E3, the low E's 12th fret, is 52) that presses each key; 0 = none. The close note stops\n"
@@ -369,6 +375,8 @@ static const char DEFAULT_INI[] =
     "ToggleExtendedRangeKey = E\n"
     "; Nashville Numbers: the song's next guessed key (kept in [Nashville Keys]); Control + the key, the guess again\n"
     "NashvilleKeyKey = Q\n"
+    "; Song Assistant: press it in a song and talk\n"
+    "AssistantTalkKey = A\n"
     "\n"
     "[Audio Keybindings]\n"
     "MasterVolumeKey = 5\n"
@@ -532,6 +540,10 @@ static const struct {
     {"GUI Settings", "BackupProfile", "on"},
     {"GUI Settings", "NumberOfBackups", "50"},
     {"Toggle Switches", "PreventMidSongPause", "off"},
+    {"Toggle Switches", "SongAssistant", "off"},
+    {"Mod Settings", "AssistantMicrophone", ""},
+    {"Mod Settings", "AssistantLanguage", "en-US"},
+    {"Keybinds", "AssistantTalkKey", "A"},
     {"Toggle Switches", "FixBrokenTones", "off"},
     {"Toggle Switches", "CustomSongListTitles", "off"},
     {"Toggle Switches", "MoreSongLists", "off"},

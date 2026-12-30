@@ -307,6 +307,8 @@ static int sng_name(const char *name, const char *song_key, int *mac) {
   return -1;
 }
 
+void (*sng_manifest)(const char *name, const char *json);
+
 int sng_read_song(const char *archive, const char *song_key, const uint8_t key[32], const rsm_psarc_io *io, sng_arrangement **out) {
   *out = NULL;
   rsm_psarc *a = rsm_psarc_open_io(archive, key, io);
@@ -327,6 +329,10 @@ int sng_read_song(const char *archive, const char *song_key, const uint8_t key[3
       if (strncmp(m, "manifests/", 10) || ml <= wl || strcasecmp(m + ml - wl, want)) continue;
       char *json = rsm_psarc_read(a, j, NULL);
       if (json && !rsm_manifest_arrangement(json, &arr)) *arr.name = 0;
+      if (json && *arr.name && sng_manifest) {
+        snprintf(want, sizeof want, "%.*s", len, strrchr(name, '/') + 1);
+        sng_manifest(want, json);
+      }
       free(json);
     }
     if (!*arr.name) continue;  // vocals, or a manifest that can't be read

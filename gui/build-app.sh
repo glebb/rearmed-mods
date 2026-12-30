@@ -20,6 +20,8 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/Re-ARMed Mods"
 cp ../build/rearmed-mods.dylib "$APP/Contents/Resources/"
+../assistant/listen/build.sh  # Song Assistant's part outside the game
+cp -R ../build/assistant "$APP/Contents/Resources/assistant"
 model=${RS_STEMS_MODEL:-../build/stems/htdemucs_6s.mlpackage}
 if [ -e "$model" ]; then
   ../stems/build.sh

@@ -37,6 +37,8 @@ fi
 python3 "$here/linux/gui/test_gui.py"
 # A release's mod.json and its signature (the signature's tests need OpenSSL 3, and are skipped without it)
 python3 "$here/release/test_mod_json.py"
+# Song Assistant's side outside the game, on a song made up for it
+python3 "$here/assistant/test_assistant.py"
 
 $cc "$here/tests/test_ini.c" "$here/src/rsmods_ini.c" -o "$out/test_ini"
 # (Sunlight's grades, the same on both: the Mac shows them with Core Image, Linux with RS Re-ARMed's rs_picture_grade)
@@ -46,6 +48,7 @@ else
   $cc "$here/tests/test_sunlight.c" -o "$out/test_sunlight"
 fi
 $cc "$here/tests/test_colors.c" -o "$out/test_colors"
+$cc -fsanitize=address,undefined "$here/tests/test_assistant_talk.c" -o "$out/test_assistant_talk"
 $cc "$here/tests/test_gate.c" -o "$out/test_gate"
 $cc "$here/tests/test_gain.c" -o "$out/test_gain"
 $cc -O1 "$here/tests/test_level.c" -o "$out/test_level"
@@ -102,6 +105,7 @@ done
 for n in seven_bass seven_spacing seven_arrangements seven_colours seven_headstock; do "$out/test_$n"; done
 "$out/test_ini"
 "$out/test_colors"
+"$out/test_assistant_talk"
 "$out/test_gate"
 "$out/test_gain"
 "$out/test_level"

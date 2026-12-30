@@ -494,6 +494,25 @@ What each mod does, its settings, and how it differs from RSMods on Windows.
   * Needs the song-load point Tone Host uses: on the Mac RS Re-ARMed 1.13.0, in Learn & Play 1.12.0. Seen in songs on
     the Mac; not yet run in Learn & Play.
 
+* **Song Assistant** (not in RSMods)
+  * An AI assistant beside the game, such as Claude, explains the song you play, coaches you and changes the song when you
+    ask. [What to ask](assistant/GUIDE.md). It acts only on what you ask.
+  * `SongAssistant`. Off, it records nothing, changes no song, writes nothing on the screen and refuses every command. It
+    can be turned on and off in a song; a song that was loaded with changes keeps them until it is loaded again.
+  * The assistant's side is `assistant/server.py`, an MCP server (Python 3.9, nothing to install). To add it to Claude Code:
+    `claude mcp add --scope user song-assistant -- python3 PATH/assistant/server.py`. It is in the settings app too, under
+    `Contents/Resources/assistant`.
+  * Its files are in `mods-data/rearmed-mods/assistant/` in RS Re-ARMed's folder: each chart as it was loaded, the changes to
+    make to it, what was played, and the coach's progress. The game and the assistant talk over `assistant.sock` in RS
+    Re-ARMed's folder, which only your own account can open.
+  * The song's key and chords are Nashville Numbers', whether that is on or off.
+  * Talking to it in a song, on the Mac alone: `[Keybinds] AssistantTalkKey` (A), `[Mod Settings] AssistantMicrophone` (empty:
+    the Mac's own) and `AssistantLanguage` (en-US). The key starts Song Assistant.app, which the settings app installs with
+    the mods; it listens with macOS' speech recognition on the Mac itself, and RS Re-ARMed's network guard is in it.
+  * For work on RS Re-ARMed or a mod: with `ASSISTANT_DEVELOPER=1` for the server and `RS_ASSISTANT_DEVELOPER=1` for the game,
+    a coding agent can press keys, wait for a menu and see the screen of a test game.
+  * Needs the RS Re-ARMed after 1.24.0. Run on the Mac; not yet in Learn & Play or on Linux.
+
 * **Camera Director** (not in RSMods)
   * Your own view of the note highway. In a song the keys zoom it, raise the camera, move it sideways and tilt it,
     Control + key the other way, and the reset key goes back to the game's view. The game's camera still follows the
