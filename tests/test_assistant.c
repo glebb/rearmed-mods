@@ -92,6 +92,18 @@ int main(int argc, char **argv) {
   CHECK(pressed("SelectionListDialog", "confirm") == 1);
   now += 60;
   CHECK(!pressed("SelectionListDialog", "confirm"));
+  // the talk key: whatever the listener says answers a press, and one that nothing answers is given up on. A second press
+  // ends the talking, and only what was heard comes of it
+  static const char *const answers[] = {"here", "listening", "hearing what chord", "heard what chord is this", "heard "};
+  for (int k = 0; k < 5; k++) {
+    char got[4000];
+    g_listener = 1, g_pressed = now, answer(answers[k], got, sizeof got);
+    CHECK(strstr(got, "\"ok\":true"));
+    now += 3, talk_tick();
+    CHECK(g_listener);
+  }
+  g_pressed = now, now += 3, talk_tick();
+  CHECK(!g_listener && !g_pressed);
   // an answer with no room is an error, whole and ended
   char out[120];
   memset(out, 'Z', sizeof out), answer("state", out, 100);

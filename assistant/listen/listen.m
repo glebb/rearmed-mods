@@ -226,9 +226,13 @@ int main(int argc, char **argv) {
     if (!ours()) return fprintf(stderr, "that isn't the game of this RS Re-ARMed: not listening\n"), 3;
     // one for each game: two would do everything that is said twice. The lock goes with the program
     const int lock = open([NSTemporaryDirectory() stringByAppendingFormat:@"rearmed-mods.assistant.%d", g_game].fileSystemRepresentation, O_CREAT | O_RDWR | O_CLOEXEC, 0600);
-    if (lock < 0 || flock(lock, LOCK_EX | LOCK_NB)) return fprintf(stderr, "another listener has this game\n"), 4;
-    int token;
     const char *name = [NSString stringWithFormat:@"user.uid.%d.rearmed-mods.assistant.talk.%d", getuid(), g_game].UTF8String;
+    if (lock < 0) return fprintf(stderr, "no lock: %s\n", strerror(errno)), 4;
+    if (flock(lock, LOCK_EX | LOCK_NB)) {  // the game took it for ended: the press that started this one is for that one
+      notify_post(name);
+      return fprintf(stderr, "another listener has this game: it is told of the press\n"), 0;
+    }
+    int token;
     notify_register_dispatch(name, &token, dispatch_get_main_queue(), ^(int t) { [ears press]; });
     int off;
     notify_register_dispatch([NSString stringWithFormat:@"user.uid.%d.rearmed-mods.assistant.off.%d", getuid(), g_game].UTF8String, &off, dispatch_get_main_queue(), ^(int t) { exit(0); });

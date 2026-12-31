@@ -606,8 +606,9 @@ static void answer(const char *ask, char *out, size_t n) {
   else if (!strncmp(ask, "notes", 5)) coach_notes(), r = 0;
   else if (!strncmp(ask, "here", 4)) g_listener = 1, g_pressed = 0, r = 0;
   else if (!strncmp(ask, "listening", 9)) g_listener = 1, g_pressed = 0, coach_say("Listening ...", 8), r = 0;
-  else if (!strncmp(ask, "hearing ", 8)) done = spoken(ask + 8, 0), r = 0;
-  else if (!strncmp(ask, "heard ", 6)) done = spoken(ask + 6, 1), r = 0;
+  // these answer a press too: the one that says "I'm done talking" gets no "here" or "listening"
+  else if (!strncmp(ask, "hearing ", 8)) g_listener = 1, g_pressed = 0, done = spoken(ask + 8, 0), r = 0;
+  else if (!strncmp(ask, "heard ", 6)) g_listener = 1, g_pressed = 0, done = spoken(ask + 6, 1), r = 0;
   else if (!strncmp(ask, "asks", 4)) g_listened = rsm_now(), r = 0;
   else if (!strncmp(ask, "state", 5)) r = 0;
   rc_game_state s = {.size = sizeof s};
