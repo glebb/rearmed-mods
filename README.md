@@ -65,10 +65,10 @@ not made or endorsed by the RSMods team, and not affiliated with Ubisoft. Rocksm
 - On Linux: an x86-64 PC with RS Re-ARMed's Linux edition, 1.23.0 or later (its first release); for Learn & Play,
   RS Re-ARMed 1.24.0, the first with Learn & Play on Linux. It has
   everything the mods above need from RS Re-ARMed, the note and highway colors and Sunlight on its OpenGL renderer.
-  Every mod is there but Tone Host and Song Stems, whose helpers are Mac programs, and Controller and Song Assistant,
-  which aren't on Linux yet; the settings app shows the four as not on Linux. The AppImage runs on a system with
-  glibc 2.35 (Ubuntu 22.04) or newer, and needs Python 3 with GTK 3, which a Linux desktop has, and FUSE. To build from
-  source: a C compiler and zlib's headers, and FreeType's and fontconfig's for the mods' text
+  Every mod is there but Tone Host and Song Stems, whose helpers are Mac programs, and Controller, which isn't on
+  Linux yet; the settings app shows the three as not on Linux. Song Assistant is there without talking. The AppImage
+  runs on a system with glibc 2.35 (Ubuntu 22.04) or newer, and needs Python 3 with GTK 3, which a Linux desktop has,
+  and FUSE. To build from source: a C compiler and zlib's headers, and FreeType's and fontconfig's for the mods' text
   ([`linux/README.md`](linux/README.md)).
 - On an arm64 PC with Linux (a beta): RS Re-ARMed 1.24.0 or later, with the Mac game, Learn & Play or both. The mods
   and the app are the same, in a file of their own (`Re-ARMed_Mods-<version>-aarch64.AppImage`).
@@ -502,8 +502,8 @@ What each mod does, its settings, and how it differs from RSMods on Windows.
     can be turned on and off in a song; a song that was loaded with changes keeps them until it is loaded again.
   * The assistant's side is `assistant/server.py`, an MCP server (Python 3.9, nothing to install). To add it to Claude Code:
     `claude mcp add song-assistant -- python3 PATH/assistant/server.py`, in a folder of its own: names in a custom song are
-    written by strangers, and Claude has no other work to be misled in there. The settings app installs it in `assistant/`
-    in RS Re-ARMed's folder.
+    written by strangers, and Claude has no other work to be misled in there. The settings app, on Linux too, installs it
+    in `assistant/` in RS Re-ARMed's folder.
   * Its files are in `mods-data/rearmed-mods/assistant/` in RS Re-ARMed's folder: each chart as it was loaded, the changes to
     make to it, what was played, and the coach's progress. The game and the assistant talk over `assistant.sock` in RS
     Re-ARMed's folder, which only your own account can open.
@@ -513,10 +513,10 @@ What each mod does, its settings, and how it differs from RSMods on Windows.
     the mods; it listens with macOS' speech recognition on the Mac itself, and shuts itself off from the internet as it starts.
   * For work on RS Re-ARMed or a mod: with `ASSISTANT_DEVELOPER=1` for the server and `RS_ASSISTANT_DEVELOPER=1` for the game,
     a coding agent can press keys, wait for a menu and see the screen of a test game.
-  * Needs the RS Re-ARMed after 1.24.0. Run in the Mac game with a real guitar and by talking, and in Learn & Play with a
-    synthetic and a recorded guitar; not yet there with a real guitar or by talking.
-  * Not on Linux yet: the settings app doesn't install the assistant's side there, and shows the mod as not on Linux. The
-    mod and `assistant/server.py` have run on x86-64 Linux, in both games, without talking.
+  * Needs the RS Re-ARMed after 1.24.0. Run in the Mac game with a real guitar and by talking, in Learn & Play with a
+    synthetic and a recorded guitar, and in both games on x86-64 Linux; not yet in Learn & Play with a real guitar or by
+    talking, nor on Linux with a real guitar.
+  * On Linux all of it is there but talking: the listener is a Mac program, and the talk key does nothing.
 
 * **Camera Director** (not in RSMods)
   * Your own view of the note highway. In a song the keys zoom it, raise the camera, move it sideways and tilt it,

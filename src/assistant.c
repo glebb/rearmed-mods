@@ -585,7 +585,7 @@ static void talk_tick(void) {  // a press it doesn't answer: it has ended
   coach_say("The listener had stopped\tPress the key again", 5);
 }
 #else
-static void talk(void) { coach_say("Talking works on the Mac only for now", 5); }
+static void talk(void) {}  // (the listener is a Mac program: the settings app shows the key as one that does nothing here)
 static void talk_over(void) {}
 static void talk_tick(void) {}
 #endif

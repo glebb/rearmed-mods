@@ -362,6 +362,12 @@ class TheStore(Folders):
         self.assertIn("Keybinds/CameraSideKey", self.store(both).duplicate_keys())
         self.assertNotIn("Keybinds/CameraSideKey", self.store(both.replace("RainbowNotes = on", "RainbowNotes = off")).duplicate_keys())
 
+    def test_a_key_that_does_nothing_on_linux_is_no_conflict(self):
+        for b in catalog.KEYS_NOT_ON_LINUX:
+            self.assertIn(b, [k[2] for k in catalog.MOD_KEYBINDS])
+        both = "[Toggle Switches]\nCameraDirector = on\nSongAssistant = on\n[Keybinds]\nCameraSideKey = A\nAssistantTalkKey = A\n"
+        self.assertEqual(self.store(both).duplicate_keys(), set())
+
     def test_new_keys_round_trip_through_the_file(self):
         st = self.store("")
         self.assertIsNone(st.ini.value(catalog.SEVEN_STRING, "lowrange"))  # absent: the library's default, on
@@ -705,6 +711,43 @@ class TheLibrary(Folders):
         lib.refresh(self.game)
         self.assertEqual(lib.state, (library.UPDATE_AVAILABLE, "0.7.0"))
 
+    def test_song_assistants_part_goes_with_the_library(self):
+        part, installed = os.path.join(self.tmp, "assistant"), os.path.join(self.home, "assistant")
+
+        def put(folder, name, text):
+            os.makedirs(folder, exist_ok=True)
+            with open(os.path.join(folder, name), "w") as f:
+                f.write(text)
+        for name in ("server.py", "songs.py", "GUIDE.md", "test_assistant.py"):
+            put(part, name, name + " 1")
+        put(os.path.join(part, "listen"), "listen.m", "the Mac's")
+        lib = library.ModsLibrary(self.tagged("0.7.0", "carried.so"), lambda: False, part)
+        lib.install(self.lp_game)  # (from either game's folder, one for both)
+        self.assertEqual(lib.state, (library.INSTALLED, "0.7.0"))
+        self.assertEqual(sorted(os.listdir(installed)), ["GUIDE.md", "server.py", "songs.py"])
+        put(installed, "notes.txt", "the player's")  # a file of its own is no update
+        lib.refresh(self.game)
+        self.assertEqual(lib.state, (library.INSTALLED, "0.7.0"))
+        put(part, "server.py", "server.py 2")
+        os.remove(os.path.join(part, "songs.py"))
+        lib.refresh(self.game)
+        self.assertEqual(lib.state, (library.UPDATE_AVAILABLE, "0.7.0"))
+        lib.install(self.game)
+        self.assertEqual(lib.state, (library.INSTALLED, "0.7.0"))
+        self.assertEqual(sorted(os.listdir(installed)), ["GUIDE.md", "notes.txt", "server.py"])
+        self.assertTrue(filecmp.cmp(os.path.join(part, "server.py"), os.path.join(installed, "server.py"), shallow=False))
+        shutil.copy(self.tagged("0.10.0", "new.so"), self.installed())  # a newer library's stay as they are
+        put(installed, "server.py", "server.py 3")
+        lib.install(self.game)
+        self.assertEqual(lib.state, (library.NEWER_INSTALLED, "0.10.0"))
+        with open(os.path.join(installed, "server.py")) as f:
+            self.assertEqual(f.read(), "server.py 3")
+        lib.uninstall(self.game)
+        self.assertFalse(os.path.exists(installed))
+        put(installed, "notes.txt", "another program's")  # a folder without the server is not the mods'
+        lib.uninstall(self.game)
+        self.assertTrue(os.path.exists(installed))
+
     def test_nothing_changes_while_the_game_runs(self):
         lib = self.library(running=lambda: True)
         lib.install(self.game)
@@ -726,11 +769,11 @@ class TheLibrary(Folders):
         self.assertEqual(seen, ["rs-rearmed", "rs2014_lp"])
 
     def command_line(self, *arguments, version="0.7.0", running=False, carried=None):
-        """--install, as RS Re-ARMed's installer runs it: (exit status, stdout, stderr)"""
+        """--install, as RS Re-ARMed's installer runs it, with the repository's Song Assistant: (exit status, stdout, stderr)"""
         carried = self.tagged(version, "carried.so") if carried is None else carried
         out, err = io.StringIO(), io.StringIO()
         with mock.patch.object(library, "carried", lambda: carried), \
-                mock.patch.object(library.ModsLibrary.__init__, "__defaults__", (None, lambda: running)), \
+                mock.patch.object(library.ModsLibrary.__init__, "__defaults__", (None, lambda: running, None)), \
                 contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             try:
                 status = library.main(list(arguments or ("--install", "--home", self.home)))
@@ -747,6 +790,11 @@ class TheLibrary(Folders):
         self.assertEqual(self.command_line(), done)
         self.assertEqual([library.version_of(p) for p in (self.installed(), self.lp_installed())], ["0.7.0"] * 2)
         self.assertEqual(self.command_line(), done)  # again: the same
+        # Song Assistant's server, as it was installed, answers an assistant with its tools
+        ask = '{"jsonrpc": "2.0", "id": 1, "method": "tools/list"}\n'
+        ran = subprocess.run([sys.executable, os.path.join(self.home, "assistant", "server.py")], input=ask,
+                             capture_output=True, text=True, timeout=60, env=dict(os.environ, ASSISTANT_HOME=self.home))
+        self.assertIn('"game_state"', ran.stdout, ran.stderr)
 
     def test_command_line_install_refuses(self):
         self.assertEqual(self.command_line(running=True), (1, "", "Quit RS Re-ARMed first.\n"))
@@ -1209,7 +1257,7 @@ class TheWindow(Folders):
                 self.assertTrue(w.rows[key][1].get_active(), key)
                 # its settings and keys are under it, but for a mod Linux has not got, which says so instead
                 under = w.rows[key][0].get_children()
-                has = hasattr(w, "settings_" + key) or catalog.keybinds_of(key)
+                has = hasattr(w, "settings_" + key) or catalog.linux_keybinds_of(key)
                 self.assertEqual(bool(under), bool(has) and key not in catalog.NOT_ON_LINUX, key)
                 if key in catalog.NOT_ON_LINUX:
                     self.assertIn(catalog.NOT_ON_LINUX[key], shown)
@@ -1219,7 +1267,7 @@ class TheWindow(Folders):
         self.pump()
         self.assertEqual(len(w.key_buttons), len(catalog.MOD_KEYBINDS) + len(catalog.AUDIO_KEYBINDS))
         self.assertIn("Camera Zoom", self.labels(w.scroller))
-        # with every mod on, only the keys of a mod Linux has not got are dimmed, and say why
+        # with every mod on, only the keys that do nothing on Linux are dimmed, and say why
         dimmed = {}
         todo = [w.scroller]
         while todo:
@@ -1228,9 +1276,9 @@ class TheWindow(Folders):
                 dimmed[x.get_text()] = x.get_tooltip_text()
             if isinstance(x, self.Gtk.Container):
                 todo += x.get_children()
-        self.assertEqual(dimmed, {b[0]: catalog.NOT_ON_LINUX[b[3]] for b in catalog.MOD_KEYBINDS + catalog.AUDIO_KEYBINDS
-                                  if b[3] in catalog.NOT_ON_LINUX})
-        self.assertIn("Guitar or Bass in Song", dimmed)
+        self.assertEqual(dimmed, {b[0]: catalog.key_not_on_linux(b) for b in catalog.MOD_KEYBINDS + catalog.AUDIO_KEYBINDS
+                                  if catalog.key_not_on_linux(b)})
+        self.assertEqual(set(dimmed), {"Guitar or Bass in Song", "Song Assistant: Talk"})
         # a classic scrollbar: GTK 3's overlay one couldn't be grabbed once a page had replaced another
         self.assertFalse(w.scroller.get_overlay_scrolling())
 

@@ -1,9 +1,10 @@
 #!/bin/sh
 # Re-ARMed Mods as an AppImage, as the Mac has it as an app: one file that opens the mods' installer and settings
-# (linux/gui) and carries the library it installs (build/linux/rearmed-mods.so, from linux/build.sh first).
+# (linux/gui) and carries the library it installs (build/linux/rearmed-mods.so, from linux/build.sh first), with Song
+# Assistant's server (assistant).
 #   linux/appimage.sh           -> build/linux/Re-ARMed_Mods-<version>-x86_64.AppImage (or -aarch64, of an arm64 library)
 # Inside, the app and the library are laid out as in this repository (usr/share/rearmed-mods/linux/gui, the icon in
-# gui/icon), so the app finds them as it does here. It uses the system's Python 3 with GTK 3, as RS Re-ARMed's
+# gui/icon, the server in assistant), so the app finds them as it does here. It uses the system's Python 3 with GTK 3, as RS Re-ARMed's
 # installer does. appimagetool and the runtime it puts in front of the image are downloaded once into
 # build/linux/appimagetool, each a fixed release checked against its SHA-256, and appimagetool (an AppImage itself) is
 # run unpacked, as a build container has no FUSE. linux/container-build.sh builds both in a container of an older
@@ -58,11 +59,16 @@ fi
 app=$out/AppDir
 share=$app/usr/share/rearmed-mods
 rm -rf "$app"
-mkdir -p "$share/linux/gui" "$share/gui/icon"
+mkdir -p "$share/linux/gui" "$share/gui/icon" "$share/assistant"
 for f in "$here"/linux/gui/*.py; do
   case "$(basename "$f")" in test_*) ;; *) install -m 644 "$f" "$share/linux/gui/" ;; esac
 done
 install -m 755 "$here/linux/gui/rearmed-mods" "$share/linux/gui/"
+# Song Assistant's part outside the game, which the app installs with the library (library.py)
+for f in "$here"/assistant/*.py; do
+  case "$(basename "$f")" in test_*) ;; *) install -m 644 "$f" "$share/assistant/" ;; esac
+done
+install -m 644 "$here/assistant/GUIDE.md" "$share/assistant/"
 strip --strip-debug -o "$share/linux/gui/rearmed-mods.so" "$lib"
 install -m 644 "$here/gui/icon/AppIcon.svg" "$share/gui/icon/"
 install -m 644 "$here/LICENSE" "$here/linux/README.md" "$share/"

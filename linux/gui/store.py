@@ -172,7 +172,8 @@ class SettingsStore:
 
     def duplicate_keys(self):
         """The bindings ("section/key") of keys bound to more than one action, of the mods that are on."""
-        binds = [b for b in catalog.MOD_KEYBINDS + catalog.AUDIO_KEYBINDS if b[3] is None or self.is_on(b[3])]
+        binds = [b for b in catalog.MOD_KEYBINDS + catalog.AUDIO_KEYBINDS
+                 if (b[3] is None or self.is_on(b[3])) and b[2] not in catalog.KEYS_NOT_ON_LINUX]
         seen = {}
         for b in binds:
             c = keys.code(self.value(b[1], b[2]))

@@ -223,8 +223,12 @@ static const char DEFAULT_INI[] =
     "; song: the song's chords throughout, from all its parts (riffs and solos too); charted: the chords the part\n"
     "; played has, while they ring\n"
     "NashvilleChords = song\n"
+#ifdef __linux__
+    "; Song Assistant: talking to it is not on Linux yet\n"
+#else
     "; Song Assistant: the microphone you talk to, by a part of its name (empty: the Mac's own), and the language you talk\n"
     "; (its own commands, like \"slower\", are in English)\n"
+#endif
     "AssistantMicrophone = \n"
     "AssistantLanguage = en-US\n"
     "\n"
@@ -375,7 +379,11 @@ static const char DEFAULT_INI[] =
     "ToggleExtendedRangeKey = E\n"
     "; Nashville Numbers: the song's next guessed key (kept in [Nashville Keys]); Control + the key, the guess again\n"
     "NashvilleKeyKey = Q\n"
+#ifdef __linux__
+    "; Song Assistant: not on Linux yet\n"
+#else
     "; Song Assistant: press it in a song and talk\n"
+#endif
     "AssistantTalkKey = A\n"
     "\n"
     "[Audio Keybindings]\n"

@@ -49,9 +49,7 @@ else
 fi
 $cc "$here/tests/test_colors.c" -o "$out/test_colors"
 $cc -fsanitize=address,undefined "$here/tests/test_assistant_talk.c" -o "$out/test_assistant_talk"
-if [ $mac = 1 ]; then
-  $cc -fsanitize=address,undefined "$here/tests/test_assistant.c" -DASSISTANT_LINKED "$here/src/assistant_coach.c" "$here/src/assistant_talk.c" -o "$out/test_assistant"
-fi
+$cc -fsanitize=address,undefined "$here/tests/test_assistant.c" -DASSISTANT_LINKED "$here/src/assistant_coach.c" "$here/src/assistant_talk.c" -o "$out/test_assistant"
 $cc "$here/tests/test_gate.c" -o "$out/test_gate"
 $cc "$here/tests/test_gain.c" -o "$out/test_gain"
 $cc -O1 "$here/tests/test_level.c" -o "$out/test_level"
@@ -109,7 +107,7 @@ for n in seven_bass seven_spacing seven_arrangements seven_colours seven_headsto
 "$out/test_ini"
 "$out/test_colors"
 "$out/test_assistant_talk"
-if [ $mac = 1 ]; then rm -rf "$out/assistant-home" && mkdir -p "$out/assistant-home" && "$out/test_assistant" "$out/assistant-home"; fi
+rm -rf "$out/assistant-home" && mkdir -p "$out/assistant-home" && "$out/test_assistant" "$out/assistant-home"
 "$out/test_gate"
 "$out/test_gain"
 "$out/test_level"
