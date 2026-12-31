@@ -200,6 +200,54 @@ static int song_key_of(const char *song, sk_key *k) {
   return 0;
 }
 
+static void json_text(FILE *f, const char *s) {
+  fputc('"', f);
+  for (; *s; s++) {
+    if (*s == '"' || *s == '\\') fputc('\\', f);
+    if ((unsigned char)*s >= 0x20) fputc(*s, f);
+  }
+  fputc('"', f);
+}
+
+unsigned rsm_song_harmony(const char *song, unsigned had, char **json) {
+  static unsigned number, load;
+  static char last[160 + 16];
+  static const char *const NOTES[12] = {"C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"};
+  static const char *const MODES[] = {"major", "minor", "mixolydian", "dorian"};
+  atomic_store(&g_asked, (long long)(rsm_now() * 1000));
+  pthread_mutex_lock(&g_lock);
+  if (!g_found.nkeys || strcasecmp(g_found.song, song)) {
+    pthread_mutex_unlock(&g_lock);
+    return had;
+  }
+  sk_key k;
+  const int set = song_key_of(song, &k);
+  char name[16], which[sizeof last];
+  sk_key_name(&k, name, sizeof name);
+  snprintf(which, sizeof which, "%s %d %s", song, set, name);
+  if (load != g_done || strcmp(which, last)) load = g_done, snprintf(last, sizeof last, "%s", which), number++;
+  size_t n;
+  FILE *f = number == had ? NULL : open_memstream(json, &n);
+  if (f) {
+    fprintf(f, "{\"format\":1,\"song\":"), json_text(f, song);
+    fprintf(f, ",\"key\":\"%s\",\"tonic\":%d,\"mode\":\"%s\",\"set\":%s,\"likely\":[", name, k.tonic, MODES[k.mode], set ? "true" : "false");
+    for (int i = 0; i < g_found.nkeys; i++) sk_key_name(&g_found.keys[i], name, sizeof name), fprintf(f, "%s\"%s\"", i ? "," : "", name);
+    fprintf(f, "],\"chords\":[");  // from, to, name, numeral
+    for (int i = 0; i < g_found.nharmony; i++) {
+      const sh_chord *h = &g_found.harmony[i];
+      char numeral[32] = "";
+      sk_numeral(&h->chord, &k, 1, 0, 1, numeral, sizeof numeral);
+      fprintf(f, "%s[%.3f,%.3f,\"%s%s", i ? "," : "", h->start, h->end, NOTES[h->chord.root % 12], h->chord.quality);
+      if (h->chord.bass != h->chord.root) fprintf(f, "/%s", NOTES[h->chord.bass % 12]);
+      fprintf(f, "\",\"%s\"]", numeral);
+    }
+    fprintf(f, "]}\n"), fclose(f);
+  }
+  const unsigned now = number;
+  pthread_mutex_unlock(&g_lock);
+  return now;
+}
+
 static void tick(void) {
   g_on = rsm_on("NashvilleNumbers");
   if (!g_on || !rsm_menu_in(RSM_SONG_MODES)) return;

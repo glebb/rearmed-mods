@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>io.github.glebb.rearmed-mods.listen</string>
+<key>CFBundleName</key><string>Song Assistant</string>
+<key>CFBundleExecutable</key><string>rs-listen</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>LSUIElement</key><true/>
+<key>NSMicrophoneUsageDescription</key><string>Song Assistant listens when you press its talk key in a song, and stops when you stop talking.</string>
+<key>NSSpeechRecognitionUsageDescription</key><string>Song Assistant turns what you say into text on this Mac. No sound is sent anywhere.</string>
+</dict></plist>

@@ -50,6 +50,10 @@ uint8_t *sng_decrypt(const uint8_t *file, size_t n, int mac, size_t *out_n);
 int sng_parse(const uint8_t *d, size_t n, int bass, double cents, sng_arrangement *out);
 void sng_free(sng_arrangement *a);
 
+// Told each arrangement's manifest as sng_read_song comes to it, by its chart's name ("cherubrock_lead"); on that thread.
+// NULL: nobody
+extern void (*sng_manifest)(const char *name, const char *json);
+
 // The instrument arrangements of song_key (any case) in an archive: how many (malloc'ed in *out), 0 for none
 int sng_read_song(const char *archive, const char *song_key, const uint8_t key[32], const rsm_psarc_io *io, sng_arrangement **out);
 void sng_free_all(sng_arrangement *a, int n);

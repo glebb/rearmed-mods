@@ -50,6 +50,7 @@ static const rsm_mod *const MODS[] = {
     &rsm_mod_discord,
     &rsm_mod_pitch_shifter,
     &rsm_mod_controller,
+    &rsm_mod_assistant,
     &rsm_mod_sunlight,
     &rsm_mod_nsp_timer,
     &rsm_mod_secondary_monitor,

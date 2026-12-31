@@ -65,10 +65,11 @@ not made or endorsed by the RSMods team, and not affiliated with Ubisoft. Rocksm
 - On Linux: an x86-64 PC with RS Re-ARMed's Linux edition, 1.23.0 or later (its first release); for Learn & Play,
   RS Re-ARMed 1.24.0, the first with Learn & Play on Linux. It has
   everything the mods above need from RS Re-ARMed, the note and highway colors and Sunlight on its OpenGL renderer.
-  Every mod is there but Tone Host and Song Stems, whose helpers are Mac programs; the settings app shows the two as
-  not on Linux. The AppImage runs on a system with glibc 2.35 (Ubuntu 22.04) or newer, and needs Python 3 with GTK 3,
-  which a Linux desktop has, and FUSE. To build from source: a C compiler and zlib's headers, and FreeType's and
-  fontconfig's for the mods' text ([`linux/README.md`](linux/README.md)).
+  Every mod is there but Tone Host and Song Stems, whose helpers are Mac programs, and Controller and Song Assistant,
+  which aren't on Linux yet; the settings app shows the four as not on Linux. The AppImage runs on a system with
+  glibc 2.35 (Ubuntu 22.04) or newer, and needs Python 3 with GTK 3, which a Linux desktop has, and FUSE. To build from
+  source: a C compiler and zlib's headers, and FreeType's and fontconfig's for the mods' text
+  ([`linux/README.md`](linux/README.md)).
 - On an arm64 PC with Linux (a beta): RS Re-ARMed 1.24.0 or later, with the Mac game, Learn & Play or both. The mods
   and the app are the same, in a file of their own (`Re-ARMed_Mods-<version>-aarch64.AppImage`).
 
@@ -493,6 +494,29 @@ What each mod does, its settings, and how it differs from RSMods on Windows.
     taken for the root. `tests/probe_harmony.c` runs the check, and prints a song's chart.
   * Needs the song-load point Tone Host uses: on the Mac RS Re-ARMed 1.13.0, in Learn & Play 1.12.0. Seen in songs on
     the Mac; not yet run in Learn & Play.
+
+* **Song Assistant** (not in RSMods)
+  * An AI assistant beside the game, such as Claude, explains the song you play, coaches you and changes the song when you
+    ask. [What to ask](assistant/GUIDE.md). It acts only on what you ask.
+  * `SongAssistant`. Off, it records nothing, changes no song, writes nothing on the screen and refuses every command. It
+    can be turned on and off in a song; a song that was loaded with changes keeps them until it is loaded again.
+  * The assistant's side is `assistant/server.py`, an MCP server (Python 3.9, nothing to install). To add it to Claude Code:
+    `claude mcp add song-assistant -- python3 PATH/assistant/server.py`, in a folder of its own: names in a custom song are
+    written by strangers, and Claude has no other work to be misled in there. The settings app installs it in `assistant/`
+    in RS Re-ARMed's folder.
+  * Its files are in `mods-data/rearmed-mods/assistant/` in RS Re-ARMed's folder: each chart as it was loaded, the changes to
+    make to it, what was played, and the coach's progress. The game and the assistant talk over `assistant.sock` in RS
+    Re-ARMed's folder, which only your own account can open.
+  * The song's key and chords are Nashville Numbers', whether that is on or off.
+  * Talking to it in a song, on the Mac alone: `[Keybinds] AssistantTalkKey` (A), `[Mod Settings] AssistantMicrophone` (empty:
+    the Mac's own) and `AssistantLanguage` (en-US). The key starts Song Assistant.app, which the settings app installs with
+    the mods; it listens with macOS' speech recognition on the Mac itself, and shuts itself off from the internet as it starts.
+  * For work on RS Re-ARMed or a mod: with `ASSISTANT_DEVELOPER=1` for the server and `RS_ASSISTANT_DEVELOPER=1` for the game,
+    a coding agent can press keys, wait for a menu and see the screen of a test game.
+  * Needs the RS Re-ARMed after 1.24.0. Run in the Mac game with a real guitar and by talking, and in Learn & Play with a
+    synthetic and a recorded guitar; not yet there with a real guitar or by talking.
+  * Not on Linux yet: the settings app doesn't install the assistant's side there, and shows the mod as not on Linux. The
+    mod and `assistant/server.py` have run on x86-64 Linux, in both games, without talking.
 
 * **Camera Director** (not in RSMods)
   * Your own view of the note highway. In a song the keys zoom it, raise the camera, move it sideways and tilt it,
