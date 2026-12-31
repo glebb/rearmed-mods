@@ -7,8 +7,8 @@ it for you. Type to it in your own words and language.
 
 ## Set it up
 
-You need a Mac, Claude, and an RS Re-ARMed newer than 1.24.0. Song Assistant doesn't work on Linux yet, and it hasn't been
-tried with Learn & Play.
+You need a Mac, Claude, and an RS Re-ARMed newer than 1.24.0. Song Assistant isn't on Linux yet. It works in Learn & Play
+too, but hasn't been tried there with a real guitar or by talking.
 
 1. Open Re-ARMed Mods and turn on Song Assistant, under Practice. If there is an Install Mods or
    Update Mods button, click it.

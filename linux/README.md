@@ -125,6 +125,9 @@ which the Linux build has on OpenGL (`linux/gl/render_gl.c` there), with the Mac
 
 - **Controller**: only the Mac's reader is written (`src/pad_apple.c`). The mod stays off, and the game's log says so.
 
+- **Song Assistant**: the settings app doesn't install `assistant/server.py` and the guide, so it shows the mod as not on
+  Linux. The mod itself is in the library and works with a server started by hand; talking is the Mac's alone.
+
 ## Tried
 
 On a PC with Bazzite (x86-64), with the game's own files and a development build of RS Re-ARMed's Linux edition from

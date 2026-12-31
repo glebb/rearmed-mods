@@ -684,6 +684,7 @@ NOT_ON_LINUX = {
     "ToneHost": MAC_HELPER,
     "SongStems": MAC_HELPER,
     "Controller": "Not on Linux yet.",
+    "SongAssistant": "Not on Linux yet.",
 }
 # A note of the Mac app's that says which RS Re-ARMed an edition needs: Linux's build has it all
 MAC_NOTES = ("Needs RS Re-ARMed 1.12.0 in Learn & Play, 1.13.0 on the Mac", "In Learn & Play it needs the RS Re-ARMed after 1.17.1")
