@@ -7,16 +7,20 @@ it for you. Type to it in your own words and language.
 
 ## Set it up
 
-You need a Mac, Claude, and an RS Re-ARMed newer than 1.24.0. Song Assistant isn't on Linux yet. It works in Learn & Play
-too, but hasn't been tried there with a real guitar or by talking.
+You need a Mac or a Linux PC, Claude, and an RS Re-ARMed newer than 1.24.0. On Linux you type to it: talking while you play
+works only on the Mac for now. It works in Learn & Play too, but hasn't been tried there with a real guitar or by talking.
 
 1. Open Re-ARMed Mods and turn on Song Assistant, under Practice. If there is an Install Mods or
    Update Mods button, click it.
 2. Connect Claude, once.
    - **Claude Code**, if you have it installed: this makes a folder for Song Assistant and connects Claude there. Paste it into
-     Terminal:
+     Terminal. On a Mac:
      ```
      mkdir -p ~/"Song Assistant" && cd ~/"Song Assistant" && claude mcp add song-assistant -- python3 "$HOME/Library/Application Support/RS Re-ARMed/assistant/server.py"
+     ```
+     On Linux:
+     ```
+     mkdir -p ~/"Song Assistant" && cd ~/"Song Assistant" && claude mcp add song-assistant -- python3 "${XDG_DATA_HOME:-$HOME/.local/share}/rs-rearmed/assistant/server.py"
      ```
      To talk with it, now and later, paste this:
      ```
@@ -28,6 +32,7 @@ too, but hasn't been tried there with a real guitar or by talking.
      {"mcpServers": {"song-assistant": {"command": "python3",
        "args": ["/Users/YOUR NAME/Library/Application Support/RS Re-ARMed/assistant/server.py"]}}}
      ```
+     On Linux the path is `/home/YOUR NAME/.local/share/rs-rearmed/assistant/server.py`.
    - If macOS offers to install the command line developer tools, accept. Then restart Claude.
 3. Start Rocksmith and play a song in Learn a Song. Claude knows a song once you have played it with Song Assistant on.
 4. Ask Claude: "What is the game doing?"
@@ -78,7 +83,7 @@ Song in Re-ARMed Mods.
 - "Pause." "Go on." To start a song, open its page in Learn a Song, then say "start it". Claude can't choose the song.
 - "Write on the screen: relax your hand." "Remind me before each chorus to mute the strings." "Take those away."
 
-## Talk while you play
+## Talk while you play (Mac)
 
 Press **A** in a song, speak, and pause. A pedal that sends a key works too: choose its key in Re-ARMed Mods.
 
@@ -105,8 +110,9 @@ Short answers show in the game.
   everything", then start the song again.
 - Is the key wrong? Turn on Nashville Numbers in Re-ARMed Mods. In the song, press Q until the key is right.
 - Calibrate your guitar in the game, or the advice about timing is wrong.
-- While it is on, Song Assistant saves the notes of each song you play, and how you played them, on your Mac. When you ask
+- While it is on, Song Assistant saves the notes of each song you play, and how you played them, on your computer. When you ask
   something, Claude gets the parts it needs.
 - To delete all of it, with your changes to songs and your reminders, first quit the game. In Finder choose Go, Go to Folder,
-  and paste `~/Library/Application Support/RS Re-ARMed/mods-data/rearmed-mods`. Delete the `assistant` folder. Removing the
-  mods doesn't delete it.
+  and paste `~/Library/Application Support/RS Re-ARMed/mods-data/rearmed-mods`. On Linux the folder is
+  `~/.local/share/rs-rearmed/mods-data/rearmed-mods`. Delete the `assistant` folder in it. Removing the mods doesn't delete
+  it. Learn & Play's is in `learn-play/mods-data/rearmed-mods` in RS Re-ARMed's folder.

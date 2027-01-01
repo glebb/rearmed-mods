@@ -513,7 +513,7 @@ class App(Gtk.Window):
         if any(k[0] is self.recording for k in self.key_buttons if k[3] == key):
             self.recording = None  # its button goes with the rest
         self.key_buttons = [k for k in self.key_buttons if k[3] != key]
-        binds = catalog.keybinds_of(key)
+        binds = catalog.linux_keybinds_of(key)
         build = getattr(self, "settings_" + key, None)
         if not self.store.is_on(key) or key in catalog.NOT_ON_LINUX or not (build or binds):
             return
@@ -654,10 +654,11 @@ class App(Gtk.Window):
             for b in binds:
                 name = label(b[0])
                 name.set_ellipsize(Pango.EllipsizeMode.END)
-                # dimmed while its mod is off, and always for a mod Linux has not got (Song Stems' key), on or not
-                if b[3] is not None and (b[3] in catalog.NOT_ON_LINUX or not self.store.is_on(b[3])):
+                # dimmed while its mod is off, and always for one that does nothing on Linux (Song Stems' key), on or not
+                why = catalog.key_not_on_linux(b)
+                if why or b[3] is not None and not self.store.is_on(b[3]):
                     name.get_style_context().add_class("dim")
-                    name.set_tooltip_text(catalog.NOT_ON_LINUX.get(b[3], "Its mod is off"))
+                    name.set_tooltip_text(why or "Its mod is off")
                 row = Gtk.Box(spacing=4)
                 row.pack_start(name, True, True, 0)
                 row.pack_end(self.key_button(b), False, False, 0)

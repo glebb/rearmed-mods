@@ -44,6 +44,7 @@ linux/gui/rearmed-mods --install [--home DIR]   # install the mods with no windo
 Re-ARMed Mods as the Mac has it (`gui/`), for Linux: the same pages, mods, labels, settings and keys, in a window of
 the desktop's own (Python 3 with GTK 3, which a Linux desktop has; nothing to build). It installs the library built
 here into RS Re-ARMed's mods folders (the Mac game's and Learn & Play's, each one installed), updates or removes it,
+does the same with Song Assistant's server and guide (`assistant/` in RS Re-ARMed's home, one for both games),
 and edits `RSMods.ini`: every change is saved at once, the file's comments and unknown keys are kept, and a change
 made elsewhere is read back. A key is recorded by its place on the keyboard, which is what RS Re-ARMed gives the game.
 F11 and Alt+Enter are RS Re-ARMed's full-screen keys on Linux and never reach the game, so the app doesn't record F11,
@@ -62,13 +63,13 @@ linux/appimage.sh                # the same from this system's build (after linu
 ```
 
 The packaged Linux edition, as the Mac has Re-ARMed Mods as an app: one file that opens the settings app above and
-carries the library it installs. `container-build.sh` builds both in a container of Ubuntu 22.04 (`Containerfile`,
-with FreeType's and fontconfig's headers), so the library and the AppImage run on any system with glibc 2.35 or
-newer, as RS Re-ARMed's own AppImage does; `appimage.sh` fetches appimagetool and its runtime once, each a fixed
-release checked against its SHA-256. It uses the system's Python 3 with GTK 3, and FUSE to mount itself (or
-`--appimage-extract-and-run` without). The container is x86-64 on any machine, as the AppImage is (podman or Docker
-on an Apple Silicon Mac emulates it, more slowly), or arm64 with `aarch64` (an x86-64 PC emulates it with qemu-user);
-`appimage.sh` makes the AppImage of the library's machine, and refuses a library for any other.
+carries the library and Song Assistant's server, which it installs. `container-build.sh` builds both in a container of
+Ubuntu 22.04 (`Containerfile`, with FreeType's and fontconfig's headers), so the library and the AppImage run on any
+system with glibc 2.35 or newer, as RS Re-ARMed's own AppImage does; `appimage.sh` fetches appimagetool and its
+runtime once, each a fixed release checked against its SHA-256. It uses the system's Python 3 with GTK 3, and FUSE to
+mount itself (or `--appimage-extract-and-run` without). The container is x86-64 on any machine, as the AppImage is
+(podman or Docker on an Apple Silicon Mac emulates it, more slowly), or arm64 with `aarch64` (an x86-64 PC emulates it
+with qemu-user); `appimage.sh` makes the AppImage of the library's machine, and refuses a library for any other.
 
 From the AppImage, `--menu` keeps a copy of it in `~/.local/share/rearmed-mods/` and the menu's entry starts that,
 so the download can go; an AppImage opened later while the menu has the app becomes that copy, so the menu starts
@@ -123,10 +124,10 @@ which the Linux build has on OpenGL (`linux/gl/render_gl.c` there), with the Mac
   and the tones play as they are. Song Stems' mod stays off on Linux, so a switch left on in an `RSMods.ini` from a Mac
   makes no folder, reads no archive and adds no line to the volume mixer; the game's log says so once.
 
-- **Controller**: only the Mac's reader is written (`src/pad_apple.c`). The mod stays off, and the game's log says so.
+- **Song Assistant**'s talking: its listener (`assistant/listen/`) is a Mac program, on macOS' own speech recognition.
+  The talk key does nothing, and the settings app says so; the rest of the mod is here.
 
-- **Song Assistant**: the settings app doesn't install `assistant/server.py` and the guide, so it shows the mod as not on
-  Linux. The mod itself is in the library and works with a server started by hand; talking is the Mac's alone.
+- **Controller**: only the Mac's reader is written (`src/pad_apple.c`). The mod stays off, and the game's log says so.
 
 ## Tried
 

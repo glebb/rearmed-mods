@@ -684,7 +684,10 @@ NOT_ON_LINUX = {
     "ToneHost": MAC_HELPER,
     "SongStems": MAC_HELPER,
     "Controller": "Not on Linux yet.",
-    "SongAssistant": "Not on Linux yet.",
+}
+# Keys of a mod Linux has that do nothing there, each with why: shown dimmed among the keys, and not under their mod
+KEYS_NOT_ON_LINUX = {
+    "AssistantTalkKey": "Not on Linux yet: what turns speech into text is a Mac program.",
 }
 # A note of the Mac app's that says which RS Re-ARMed an edition needs: Linux's build has it all
 MAC_NOTES = ("Needs RS Re-ARMed 1.12.0 in Learn & Play, 1.13.0 on the Mac", "In Learn & Play it needs the RS Re-ARMed after 1.17.1")
@@ -702,6 +705,15 @@ LINUX_FOOTNOTES = {
     "Colors": "The notes follow the strings unless Separate Note Colors is on. Rainbow Strings and Rainbow Notes turn on "
               "with their keys.",
 }
+
+
+def linux_keybinds_of(mod_key):
+    return [b for b in keybinds_of(mod_key) if b[2] not in KEYS_NOT_ON_LINUX]
+
+
+def key_not_on_linux(b):
+    """Why a key does nothing on Linux, whether its mod is on or not, or None."""
+    return NOT_ON_LINUX.get(b[3]) or KEYS_NOT_ON_LINUX.get(b[2])
 
 
 def linux_help(m):

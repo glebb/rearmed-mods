@@ -102,8 +102,10 @@ int main(int argc, char **argv) {
     now += 3, talk_tick();
     CHECK(g_listener);
   }
+#ifdef __APPLE__  // (there is no listener on Linux)
   g_pressed = now, now += 3, talk_tick();
   CHECK(!g_listener && !g_pressed);
+#endif
   // an answer with no room is an error, whole and ended
   char out[120];
   memset(out, 'Z', sizeof out), answer("state", out, 100);

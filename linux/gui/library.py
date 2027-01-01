@@ -1,7 +1,8 @@
 """Installs the mods library the app carries (rearmed-mods.so, built by linux/build.sh) into RS Re-ARMed's mods
 folders: <home>/mods for the Mac game, <home>/learn-play/mods for Learn & Play, the same file in both, for each
-edition installed. RS Re-ARMed loads them at startup. The Mac app's ModsLibrary.swift, without Song Stems' helper,
-which is a Mac program.
+edition installed. RS Re-ARMed loads them at startup. With it goes Song Assistant's part outside the game (assistant/:
+the server an assistant talks to, and the guide), into <home>/assistant, one for both editions. The Mac app's
+ModsLibrary.swift, without Song Stems' helper and Song Assistant's listener, which are Mac programs.
 """
 import argparse
 import filecmp
@@ -53,6 +54,19 @@ def carried():
     return None
 
 
+def carried_assistant():
+    """Song Assistant's folder this app carries: in the AppImage it is where the repository has it."""
+    path = os.path.abspath(os.path.join(HERE, "..", "..", "assistant"))
+    return path if os.path.isfile(os.path.join(path, "server.py")) else None
+
+
+def assistant_files(folder):
+    """The names of Song Assistant's files that are installed: its server and the guide, not the tests or the Mac's
+    listener."""
+    return sorted(n for n in os.listdir(folder)
+                  if n == "GUIDE.md" or n.endswith(".py") and not n.startswith("test_"))
+
+
 def version_of(path):
     """The version tag the library carries (rsm_version_tag in src/rsmods.c), or None."""
     try:
@@ -97,7 +111,9 @@ def edition_name(edition):
 
 
 class ModsLibrary:
-    def __init__(self, bundled=None, game_is_running=game_running):
+    def __init__(self, bundled=None, game_is_running=game_running, assistant=None):
+        """The app's own library and Song Assistant's folder, or those given: a library given alone has none."""
+        self.assistant = carried_assistant() if bundled is None and assistant is None else assistant
         self.bundled = bundled if bundled is not None else carried()
         self.game_is_running = game_is_running
         self.state = (NOT_INSTALLED, None)
@@ -120,6 +136,30 @@ class ModsLibrary:
         """Whether the edition has a newer library than the app's, and one for this machine: the app leaves it alone."""
         path = self.installed_path(edition)
         return is_newer(version_of(path) or "", self.bundled_version) and not other_machine(path)
+
+    @property
+    def assistant_folder(self):
+        return os.path.join(self.home, "assistant")
+
+    def assistant_current(self):
+        """Whether Song Assistant's files are installed as the app has them. A file of its own there is no update."""
+        if not self.assistant:
+            return True
+        try:
+            return all(filecmp.cmp(os.path.join(self.assistant, n), os.path.join(self.assistant_folder, n), shallow=False)
+                       for n in assistant_files(self.assistant))
+        except OSError:
+            return False
+
+    def _install_assistant(self):
+        names = assistant_files(self.assistant)
+        os.makedirs(self.assistant_folder, exist_ok=True)
+        for n in names:  # (each renamed over the old one: a server may be running from them)
+            target = os.path.join(self.assistant_folder, n)
+            shutil.copyfile(os.path.join(self.assistant, n), target + ".new")
+            os.replace(target + ".new", target)
+        for n in set(assistant_files(self.assistant_folder)) - set(names):  # an earlier version's
+            os.remove(os.path.join(self.assistant_folder, n))
 
     def _set_home(self, game_folder):
         parent = os.path.dirname(os.path.abspath(game_folder))
@@ -151,8 +191,10 @@ class ModsLibrary:
             self.state = (MISSING, None)
         elif old:
             self.state = (UPDATE_AVAILABLE, old[0])
+        elif newer:
+            self.state = (NEWER_INSTALLED, newer[0])
         else:
-            self.state = (NEWER_INSTALLED, newer[0]) if newer else (INSTALLED, version)
+            self.state = (INSTALLED if self.assistant_current() else UPDATE_AVAILABLE, version)
 
     def install(self, game_folder):
         """Whether every edition has the library after it: the app's, or a newer one, which stays."""
@@ -176,6 +218,9 @@ class ModsLibrary:
                 shutil.copyfile(self.bundled, target + ".new")
                 os.chmod(target + ".new", 0o755)
                 os.replace(target + ".new", target)
+            # (beside a newer library, Song Assistant's files are that one's)
+            if not any(self.has_newer(e) for e in self.editions()) and not self.assistant_current():
+                self._install_assistant()
             result = "Installed. Start RS Re-ARMed to use the mods."
             done = True
         except OSError as e:
@@ -193,6 +238,8 @@ class ModsLibrary:
             for edition in self.editions():
                 if os.path.exists(self.installed_path(edition)):
                     os.remove(self.installed_path(edition))
+            if os.path.isfile(os.path.join(self.assistant_folder, "server.py")):
+                shutil.rmtree(self.assistant_folder)
             result = "Removed. RS Re-ARMed starts without the mods."
         except OSError as e:
             result = "Remove failed: %s" % (e.strerror or e)
