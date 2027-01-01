@@ -82,7 +82,7 @@ $cc "$here/tests/test_seven_grid_math.c" -lm -o "$out/test_seven_grid_math"
 $cc "$here/tests/test_seven_barre.c" -o "$out/test_seven_barre"
 $cc "$here/tests/test_seven_chmatch.c" -o "$out/test_seven_chmatch"
 $cc "$here/tests/test_song_key.c" "$here/src/song_harmony.c" "$here/src/song_key.c" "$here/src/song_sng.c" "$here/src/rsmods_tuning.c" "$here/src/seven_native_core.c" -lz -o "$out/test_song_key"
-# the two real RS Extended Range packages, from $RSXR_FIXTURES or ~/Downloads (skipped when absent)
+# the two real RS Extended Range packages, from $RSXR_FIXTURES, else the game tests' fixtures or ~/Downloads (skipped when absent)
 $cc "$here/tests/test_seven_fixtures.c" "$here/src/song_harmony.c" "$here/src/song_key.c" "$here/src/song_sng.c" "$here/src/rsmods_tuning.c" "$here/src/seven_native_core.c" -lz -o "$out/test_seven_fixtures"
 $cc "$here/tests/test_seven_native.c" -o "$out/test_seven_native"
 $cc -DGUEST32 "$here/tests/test_seven_native.c" -o "$out/test_seven_native32"

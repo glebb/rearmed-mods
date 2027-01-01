@@ -1,8 +1,9 @@
 // The native format (seven_native.h) end to end on the two real RS Extended Range packages DotCharter exported: the
 // PSXR archive opened, each ExtendedRange manifest's positional Tuning in the unit's form, each SNXR chart translated
-// and read. The packages are not in the repository: they are looked for in $RSXR_FIXTURES (a folder), else
-// ~/Downloads, and a missing one is skipped (the synthetic tests in test_seven_native.c, test_tuning.c and
-// test_song_key.c cover the same paths for every instrument).
+// and read. The packages are not in the repository: they are looked for in $RSXR_FIXTURES (a folder) alone when it is
+// set, else in the game tests' fixtures/pc ($RS_GAMETEST_ROOT, default ~/rs-gametest; tests/game/fixtures.py), then
+// ~/Downloads. A missing one is skipped (the synthetic tests in test_seven_native.c, test_tuning.c and test_song_key.c
+// cover the same paths for every instrument).
 //   Nickelback_Burn-It-To-The-Ground_Dell_v2_3_rsxr_p.psarc: Lead on a 7-string guitar (B standard), Rhythm on a stock
 //     6-string in drop B, Bass on a 5-string bass (B standard), vocals
 //   Fear-Factory_Soul-Hacker_Dell_v0_2_rsxr_p.psarc: Lead on an 8-string guitar (F# standard), nothing else
@@ -210,20 +211,35 @@ static void check_song(const package *p, const char *path) {
   sng_free_all(arr, k);
 }
 
-int main(void) {
-  const char *dir = getenv("RSXR_FIXTURES");
-  char home[1024];
-  if (!dir) {
-    snprintf(home, sizeof home, "%s/Downloads", getenv("HOME") ? getenv("HOME") : ".");
-    dir = home;
+// The folders a package is looked for in, in order (the comment at the top); -> how many
+static int folders(char dir[2][1024]) {
+  const char *set = getenv("RSXR_FIXTURES"), *root = getenv("RS_GAMETEST_ROOT"), *home = getenv("HOME");
+  if (set) {
+    snprintf(dir[0], sizeof dir[0], "%s", set);
+    return 1;
   }
+  if (!home) home = ".";
+  if (root && *root) snprintf(dir[0], sizeof dir[0], "%s/fixtures/pc", root);
+  else snprintf(dir[0], sizeof dir[0], "%s/rs-gametest/fixtures/pc", home);
+  snprintf(dir[1], sizeof dir[1], "%s/Downloads", home);
+  return 2;
+}
+
+int main(void) {
+  char dir[2][1024];
+  const int dirs = folders(dir);
   int ran = 0;
   for (size_t pk = 0; pk < sizeof k_packages / sizeof *k_packages; pk++) {
     const package *p = &k_packages[pk];
     char path[1400];
-    snprintf(path, sizeof path, "%s/%s", dir, p->file);
-    if (access(path, R_OK)) {
-      printf("test_seven_fixtures: %s not found in %s: skipped\n", p->file, dir);
+    int at = 0;
+    for (; at < dirs; at++) {
+      snprintf(path, sizeof path, "%s/%s", dir[at], p->file);
+      if (!access(path, R_OK)) break;
+    }
+    if (at == dirs) {
+      printf("test_seven_fixtures: %s not found in %s%s%s: skipped\n", p->file, dir[0], dirs > 1 ? " or " : "",
+             dirs > 1 ? dir[1] : "");
       continue;
     }
     ran++;

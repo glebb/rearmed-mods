@@ -965,8 +965,8 @@ the move of a Tone Host config into a profile, and Seven-String Guitar's pure pa
 5- and 6-string basses with a stock 6/4-string control: the native format's converters (charts, manifests, packages),
 the songs' notes and tunings read from them, the instrument model and settings, the tuner's count and edges, the string
 spacing, the chord frame and barre fits, the colours and the headstocks; `tests/test_seven_fixtures.c` reads the two
-real RS Extended Range packages, a 7-string Lead with a 5-string Bass and an 8-string Lead, from `$RSXR_FIXTURES` or
-`~/Downloads` and skips them when they aren't there) and the app's
+real RS Extended Range packages, a 7-string Lead with a 5-string Bass and an 8-string Lead, from `$RSXR_FIXTURES`,
+else the game tests' fixtures or `~/Downloads`, and skips them when they aren't there) and the app's
 (`gui/Tests`: settings, a section that is a list, install and update for both editions, the app's profile backups,
 Tone Host's interface, profiles and install). None needs the game. They also check the app against `src/rsmods_ini.c`: the same defaults,
 the same key names, and no two actions on one default key. A mod's work in the game is checked by playing it.
